@@ -1,0 +1,102 @@
+# Operator settings. Everything under [game] is the default for a new game. A scenario's "overrides" and the
+# GM's choices when creating a game (on the admin page) can change any of them for that game.
+
+[server]
+host = "127.0.0.1"
+port = 8000
+# SQLite file, relative to the project folder
+database = "var/game.db"
+# File with OPENAI_API_KEY=... and ADMIN_PASSWORD=...; environment variables win if set
+env_file = ".env"
+
+[game.timing]
+setup_minutes = 15
+play_minutes = 30
+# Agents finish writing this long before play ends, so the final run sees every response
+write_margin_seconds = 45
+
+[game.agents]
+# One response per agent, so this is also each team's total
+per_team = 30
+# Safety limits per team
+team_cap = 100
+rate_per_second = 1.0
+# The agents' writing temperature: higher varies the writing more
+temperature = 1.0
+# Most evidence pieces one agent may use
+max_evidence = 2
+
+# The pace curve (design §8.5): each team's writing times follow a density that rises from `start` to `end`
+# across play, plus random spikes per team and spikes from world events
+[game.pace]
+start = 0.2
+end = 1.0
+spikes_per_team = 2
+spike_height = 2.0
+spike_minutes = 1.5
+event_spike_height = 2.5
+
+# Personas (design §5.1). The system draws each agent's register, length, tone and evidence habit
+# from these lists (evenly, so repeating a value weights it); an LLM then fills in the rest from the team
+# and the player's alignment text.
+[game.personas]
+register = ["formal", "plain", "plain", "informal"]
+length = ["short", "short", "medium", "medium", "long"]
+tone = ["measured", "emotional", "angry", "weary", "hopeful", "sceptical"]
+evidence_habit = ["rarely cites evidence", "sometimes cites evidence", "often cites evidence"]
+# Words per response for each length
+short_words = [30, 80]
+medium_words = [80, 180]
+long_words = [180, 350]
+
+[game.goals]
+suggested = 3
+
+[game.evidence]
+pieces = 5
+types = ["newspaper article", "academic study", "civil society response", "social media post", "rumour"]
+
+[game.runs]
+interval_minutes = 5
+# Interim runs analyse a random sample of at most this many; 0 = off (analyse everything)
+interim_sample_cap = 0
+
+# Filter actions: "exclude", "collapse", "flag" or "off". Filters never see teams, agents or arrival times.
+# The screen runs as responses arrive; near-duplicates at each run.
+[game.filters.screen]
+action = "exclude"
+# Responses screened per call, how many others are mixed in for context, and how often to screen
+batch = 10
+context = 20
+interval_seconds = 3
+
+[game.filters.near_duplicate]
+action = "collapse"
+threshold = 0.92
+
+[game.scoring]
+partial_credit = 0.5
+
+[game.models]
+analysis = "gpt-4.1"
+filters = "gpt-4.1"
+judges = "gpt-4.1"
+agents = "gpt-4.1"
+# Personas, goals, evidence and example submissions
+generation = "gpt-4.1"
+embeddings = "text-embedding-3-small"
+concurrency = 60
+
+# US$ per million tokens, for the cost estimates only. Prices change; see https://openai.com/api/pricing
+[prices."gpt-4.1"]
+input = 2.00
+cached_input = 0.50
+output = 8.00
+
+[prices."gpt-4.1-mini"]
+input = 0.40
+cached_input = 0.10
+output = 1.60
+
+[prices."text-embedding-3-small"]
+input = 0.02

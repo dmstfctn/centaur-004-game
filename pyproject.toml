@@ -1,0 +1,16 @@
+[project]
+name = "centaur-consultation"
+version = "0.1.0"
+description = "Players steer teams of AI agents responding to a consultation; themefinder analyses what they write"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "themefinder==0.8.2",
+    "fastapi",
+    "uvicorn",
+    "numpy",
+    "pandas",
+    "httpx",
+]
+
+[tool.uv]
+package = false

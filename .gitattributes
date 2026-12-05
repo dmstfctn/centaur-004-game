@@ -1,0 +1,4 @@
+* text=auto
+# Run on Ubuntu; CRLF breaks them
+*.sh text eol=lf
+deploy/** text eol=lf

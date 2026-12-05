@@ -1,0 +1,69 @@
+{
+  "title": "UK gov consultation on banning the sale of high-caffeine energy drinks to under 16s",
+  "context": "Evidence suggests a link between high‑caffeine energy drinks and negative outcomes for children's physical and mental health, in addition to their education (Ajibo and others, 2024). These drinks must carry a warning label that they are not recommended for children, with many retailers introducing voluntary restrictions on their sale to children under 16 years. However, research suggests some retailers continue to sell these drinks to children (Vogel and others, 2022). There is widespread concern among parents, teachers and health organisations about their potential effect on children. Several countries across Europe and central Asia have already taken action to ban the sale of high-caffeine energy drinks to children.",
+  "question": "Do you agree or disagree that the sale of high-caffeine energy drinks should be banned from all vending machines?",
+  "source": "https://www.gov.uk/government/consultations/banning-the-sale-of-high-caffeine-energy-drinks-to-children/",
+  "consultation_days": 30,
+  "teams": [
+    {
+      "key": "mumsnet",
+      "name": "Mumsnet",
+      "type": "individuals with personal views",
+      "stance": "for",
+      "description": "Members of a large online forum for parents. Mostly mothers, from all over the UK and from many backgrounds, who talk about raising children, schools and family life. Some have seen what energy drinks do to their own children or their children's friends."
+    },
+    {
+      "key": "gamers",
+      "name": "Young e-sport gamers",
+      "type": "individuals with personal views",
+      "stance": "against",
+      "description": "Young people who play competitive video games, some at school age and some in their late teens and twenties. They meet online, follow e-sport teams and streamers, and many drink energy drinks during long sessions. Some play in amateur or semi-professional leagues."
+    },
+    {
+      "key": "vendors",
+      "name": "Vending machine vendors",
+      "type": "industry organisation",
+      "stance": "against",
+      "description": "Members of a trade body for companies that own, stock and service vending machines in the UK: in leisure centres, stations, offices, hospitals and sometimes near schools. Many are small family firms; a few are large national operators."
+    }
+  ],
+  "events": [
+    {
+      "days": [3, 6],
+      "title": "Teenager treated in hospital",
+      "text": "A regional newspaper reports that a 14-year-old was treated in hospital for heart palpitations after drinking three high-caffeine energy drinks bought from a vending machine at a leisure centre.",
+      "spikes": ["mumsnet"]
+    },
+    {
+      "days": [8, 11],
+      "title": "Energy drink brand sponsors youth e-sport league",
+      "text": "An energy drink brand announces a three-year sponsorship of a UK youth e-sport league. Players discuss online whether a ban would put sponsorship of grassroots gaming at risk.",
+      "spikes": ["gamers"]
+    },
+    {
+      "days": [13, 16],
+      "title": "Vending trade body warns of costs",
+      "text": "A vending industry body says that age checks or removing products from machines would cost operators millions of pounds a year and could put small firms out of business.",
+      "spikes": ["vendors"]
+    },
+    {
+      "days": [18, 21],
+      "title": "Teachers' survey on concentration",
+      "text": "A survey of secondary school teachers finds that most believe energy drinks affect pupils' concentration and behaviour in lessons.",
+      "spikes": ["mumsnet"]
+    },
+    {
+      "days": [23, 26],
+      "title": "Supermarket clears its vending machines",
+      "text": "A national supermarket chain says it will remove high-caffeine energy drinks from every vending machine it runs, ahead of any law.",
+      "spikes": ["vendors", "gamers"]
+    },
+    {
+      "days": [27, 28],
+      "title": "Consultation closing soon",
+      "text": "The government reminds the public that the consultation closes in a few days.",
+      "spikes": ["mumsnet", "gamers", "vendors"]
+    }
+  ],
+  "overrides": {}
+}
