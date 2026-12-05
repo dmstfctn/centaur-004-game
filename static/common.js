@@ -19,12 +19,18 @@ async function api(path, options = {}) {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
-// Polled regions: write only when the markup changes, so a click, a selection or an open <details> isn't lost
+// Polled regions: morph the old markup into the new (idiomorph, loaded before this file on pages that poll), so
+// unchanged elements stay the same elements and a click, a focus or a selection isn't lost. A <details> keeps
+// whatever open state the reader gave it.
 function setHtml(el, html) {
   if (typeof el === "string") el = $(el);
   if (el._html === html) return;
   el._html = html;
-  el.innerHTML = html;
+  if (typeof Idiomorph === "undefined") { el.innerHTML = html; return; }
+  Idiomorph.morph(el, html, {
+    morphStyle: "innerHTML",
+    callbacks: { beforeAttributeUpdated: (name, node) => !(name === "open" && node.tagName === "DETAILS") },
+  });
 }
 
 function esc(s) {

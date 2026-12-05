@@ -105,14 +105,17 @@
     <div class="card"><p>Play ended before your agents started writing, so your team has no responses in this game.</p></div>
   </section>
 </main>
+<script src="/static/idiomorph.js"></script>
 <script src="/static/common.js"></script>
 <script>
-let data = null, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
+let data = null, evidenceEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
 async function load() {
+  const edits = evidenceEdits;
   try {
     data = await api("/api/team");
+    data.stale_evidence = edits !== evidenceEdits;  // asked for before a toggle was saved: don't undo it on screen
     syncClock(data.game.clock.now);
     $("#error").textContent = "";
   } catch (e) {
@@ -202,9 +205,8 @@ function renderEvidence() {
     $("#example").textContent = "";
     return;
   }
-  const open = document.activeElement?.closest?.("#evidence");
-  if (!open) {
-    setHtml("#evidence", d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}">
+  if (!d.stale_evidence) {
+    setHtml("#evidence", d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}" id="ev-${e.id}">
         <input type="checkbox" data-ev="${e.id}" ${e.active ? "checked" : ""}>
         <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
         <span class="content">${esc(e.content)}</span></label>`).join(""));
@@ -236,8 +238,7 @@ function renderAgents() {
   setHtml("#agents", d.agents.map(a => `<tr><td class="num">${a.number}</td>
       <td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td><td>${esc(label(a))}</td></tr>`).join(""));
   const titles = Object.fromEntries((d.evidence || []).map(e => [e.id, e.title]));
-  const open = new Set([...document.querySelectorAll("#submissions details[open]")].map(x => x.dataset.id));
-  setHtml("#submissions", d.submissions.length ? d.submissions.map(s => `<details class="card" data-id="${s.id}" ${open.has(String(s.id)) ? "open" : ""}>
+  setHtml("#submissions", d.submissions.length ? d.submissions.map(s => `<details class="card" id="sub-${s.id}">
       <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span></summary>
       ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
       ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? ["evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
@@ -276,6 +277,7 @@ $("#lock-goal").addEventListener("click", () => {
 $("#evidence").addEventListener("change", ev => {
   const box = ev.target.closest("input[data-ev]");
   if (!box) return;
+  evidenceEdits++;
   act(() => api(`/api/evidence/${box.dataset.ev}`, { method: "PATCH", body: { active: box.checked } }), "#ev-msg");
 });
 

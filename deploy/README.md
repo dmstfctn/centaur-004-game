@@ -6,7 +6,7 @@ The scripts run from your own machine (on Windows, in Git Bash, which has `ssh`,
 
 | Script | Where | Does |
 |---|---|---|
-| `provision.sh` | your machine, needs [hcloud](https://github.com/hetznercloud/cli) | creates the server, SSH key and firewall (ports 22, 80, 443) |
+| `provision.sh` | your machine, needs [hcloud](https://github.com/hetznercloud/cli) | creates the server and firewall (ports 22, 80, 443); uses your SSH key if it's already in Hetzner, else uploads it |
 | `setup.sh` | the server, as root (`deploy.sh --setup` runs it) | updates, uv, Caddy, sqlite3, the `game` user, ufw, the secrets file, the service, the Caddyfile. Safe to re-run |
 | `deploy.sh HOST [--setup]` | your machine | copies the committed code, `uv sync`, restarts, waits for `/health` |
 | `check.sh HOST` | your machine | service, firewall, version, settings, scenarios, database, OpenAI key (one tiny call), HTTPS |
@@ -26,7 +26,7 @@ Game settings come from `config.toml` and the scenario files in the repo; change
 ## First time
 
 1. **Server.** Either:
-   - `hcloud context create centaur` (paste an API token from the Hetzner console: project → Security → API tokens), then `deploy/provision.sh`. Change the server type or location with `TYPE=… LOCATION=… deploy/provision.sh`.
+   - `hcloud context create centaur` (paste an API token from the Hetzner console: project → Security → API tokens), then `deploy/provision.sh`. Change the server type or location with `TYPE=… LOCATION=… deploy/provision.sh`. Your public key (`~/.ssh/id_ed25519.pub`, or `SSH_KEY_FILE=…`) is matched by fingerprint to a key already in the Hetzner project, under any name, such as one from an earlier project; it's only uploaded if it isn't there. `SSH_KEY_NAME=…` picks a key by name instead.
    - Or in the Hetzner console: add your SSH public key; create a firewall allowing inbound TCP 22, 80 and 443; create a server (Ubuntu 24.04, a shared-vCPU type with about 2 vCPU and 4 GB, Nuremberg, Falkenstein or Helsinki) with that key and firewall.
 2. **DNS.** Point an A record for your domain (e.g. `game.example.org`) at the server's IP. Caddy can only get a certificate once it resolves.
 3. **Setup and first deploy.** `deploy/deploy.sh <ip> --setup`. It asks on the server for the domain, the OpenAI key and the admin password (typed there, never stored on your machine or in git). Set `ACME_EMAIL=you@example.org` in the environment first if you want certificate expiry emails.

@@ -63,6 +63,7 @@ To Hetzner Cloud, with Caddy for HTTPS: see [deploy/README.md](deploy/README.md)
 - `game/views.py`: what players, the GM and the results show; the export
 - `game/llm.py`: OpenAI calls with token accounting
 - `game/simulate.py`: a simulated game through the HTTP API
+- `static/`: the pages, plain HTML and JavaScript with no build step. `common.js` holds the shared helpers; `idiomorph.js` (0.8.0, 0BSD, from npm, unmodified) updates the polled parts of the play and GM pages in place, so clicks, focus and open panels survive each poll
 
 ## Config
 
