@@ -19,6 +19,14 @@ async function api(path, options = {}) {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
+// Polled regions: write only when the markup changes, so a click, a selection or an open <details> isn't lost
+function setHtml(el, html) {
+  if (typeof el === "string") el = $(el);
+  if (el._html === html) return;
+  el._html = html;
+  el.innerHTML = html;
+}
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }

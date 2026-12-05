@@ -109,7 +109,7 @@ function render() {
   const options = state.games.map(g => `<option value="${g.id}">#${g.id} ${esc(g.title.slice(0, 50))} (${g.status})</option>`).join("");
   if (sel.innerHTML !== options) sel.innerHTML = options;
   if (!$("#ng-scenario").options.length) {
-    $("#ng-scenario").innerHTML = state.scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.teams} teams)</option>`).join("");
+    setHtml("#ng-scenario", state.scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.teams} teams)</option>`).join(""));
     const d = state.defaults;
     $("#ng-setup").value = d.timing.setup_minutes; $("#ng-play").value = d.timing.play_minutes;
     $("#ng-agents").value = d.agents.per_team; $("#ng-interval").value = d.runs.interval_minutes;
@@ -121,7 +121,7 @@ function render() {
   sel.value = gameId;
   const g = v.game, c = g.clock;
   $("#g-title").textContent = g.title;
-  $("#g-crumbs").innerHTML = statusCrumbs(g.status);
+  setHtml("#g-crumbs", statusCrumbs(g.status));
   $("#g-question").textContent = g.question;
   $("#join-link").textContent = `${state.base_url}/join/${g.join_code}`;
   $("#results-link").href = `/results/${g.id}`;
@@ -139,9 +139,9 @@ function render() {
   $("#run-btn").textContent = g.status === "play" ? "Run now" : "Rerun final analysis";
   $("#run-btn").disabled = !["play", "analysing", "results"].includes(g.status) || !!v.active_run;
   $("#g-error").classList.toggle("hidden", !g.error);
-  $("#g-error").innerHTML = g.error ? `${esc(g.error)} <button type="button" class="secondary" data-action="clear_error">Clear</button>` : "";
+  setHtml("#g-error", g.error ? `${esc(g.error)} <button type="button" class="secondary" data-action="clear_error">Clear</button>` : "");
 
-  $("#teams").innerHTML = v.teams.map(t => {
+  setHtml("#teams", v.teams.map(t => {
     const agents = Object.entries(t.agents).map(([k, n]) => `${n} ${k}`).join(", ") || "–";
     const buttons = !t.claimed_at && g.status === "setup" ? `<button type="button" class="secondary" data-bot="${t.id}">Play by bot</button>`
       : t.claimed_at ? `<button type="button" class="secondary" data-reissue="${t.id}">New link</button>` : "";
@@ -149,25 +149,25 @@ function render() {
         ${t.alignment ? `<details><summary class="small">Alignment</summary><p class="small prose">${esc(t.alignment)}</p></details>` : ""}</td>
       <td>${esc(t.phase)}</td><td class="small">${esc(agents)}</td><td class="num">${t.submitted}${t.pending ? ` <span class="muted small">(${t.pending} unscreened)</span>` : ""}</td>
       <td class="num">${t.flagged}</td><td class="small">${esc(t.goal || "–")}</td><td>${buttons}</td></tr>`;
-  }).join("");
+  }).join(""));
 
-  $("#metrics").innerHTML = v.metrics.length ? v.metrics.map(m => `<tr><td>${esc(m.team)}</td><td class="num">${m.goal_satisfaction.toFixed(3)}</td>
+  setHtml("#metrics", v.metrics.length ? v.metrics.map(m => `<tr><td>${esc(m.team)}</td><td class="num">${m.goal_satisfaction.toFixed(3)}</td>
       <td class="num">${pct(m.share_in_themes)}</td><td class="num">${m.analysed} / ${m.submitted}</td><td class="num">${m.evidence_rich}</td></tr>`).join("")
-    : '<tr><td colspan="5" class="muted">No analysis yet</td></tr>';
+    : '<tr><td colspan="5" class="muted">No analysis yet</td></tr>');
 
   const a = v.active_run;
-  $("#active-run").innerHTML = a ? `<div class="card"><strong>Run #${a.number} running</strong> · ${esc(a.step)} · ${duration(now() - a.started_at)}
-      <pre class="log">${a.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></div>` : "";
-  $("#runs").innerHTML = v.runs.length ? v.runs.map(r => `<tr class="${r.status === "skipped" ? "" : "clickable"} ${r.id === selectedRun ? "selected" : ""}" data-run="${r.status === "skipped" ? "" : r.id}">
+  setHtml("#active-run", a ? `<div class="card"><strong>Run #${a.number} running</strong> · ${esc(a.step)} · ${duration(now() - a.started_at)}
+      <pre class="log">${a.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></div>` : "");
+  setHtml("#runs", v.runs.length ? v.runs.map(r => `<tr class="${r.status === "skipped" ? "" : "clickable"} ${r.id === selectedRun ? "selected" : ""}" data-run="${r.status === "skipped" ? "" : r.id}">
       <td>${r.status === "skipped" ? "–" : r.number}${r.final ? " final" : ""}</td><td><span class="pill">${esc(r.status)}</span>${r.error ? ` <span class="small">${esc(r.error.split("\n")[0])}</span>` : ""}</td>
       <td>${clock(r.started_at)}</td><td class="num">${r.finished_at ? duration(r.finished_at - r.started_at) : ""}</td>
       <td class="num">${r.analysed ?? ""}</td><td class="num">${r.cost != null ? "$" + r.cost.toFixed(3) : ""}</td></tr>`).join("")
-    : '<tr><td colspan="6" class="muted">None yet</td></tr>';
+    : '<tr><td colspan="6" class="muted">None yet</td></tr>');
 
-  $("#events").innerHTML = v.events.length ? `<ul class="events">${v.events.map(e => `<li><span class="muted small">Day ${e.day.toFixed(1)}${e.at ? " · " + clock(e.at) : ""}</span>
-      <strong>${esc(e.title)}</strong><br><span class="small">${esc(e.text)}</span></li>`).join("")}</ul>` : '<p class="muted">None in this scenario.</p>';
-  $("#spend").innerHTML = Object.entries(v.spend.by_purpose).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">$${x.toFixed(3)}</td></tr>`).join("")
-    + `<tr><td><strong>Total</strong></td><td class="num"><strong>$${v.spend.total.toFixed(3)}</strong></td></tr>`;
+  setHtml("#events", v.events.length ? `<ul class="events">${v.events.map(e => `<li><span class="muted small">Day ${e.day.toFixed(1)}${e.at ? " · " + clock(e.at) : ""}</span>
+      <strong>${esc(e.title)}</strong><br><span class="small">${esc(e.text)}</span></li>`).join("")}</ul>` : '<p class="muted">None in this scenario.</p>');
+  setHtml("#spend", Object.entries(v.spend.by_purpose).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">$${x.toFixed(3)}</td></tr>`).join("")
+    + `<tr><td><strong>Total</strong></td><td class="num"><strong>$${v.spend.total.toFixed(3)}</strong></td></tr>`);
   tick();
 }
 
@@ -180,12 +180,12 @@ async function showRun(id) {
   const d = await api(`/api/admin/runs/${id}`);
   const r = d.run;
   const outcome = r.outcome ? `<p>Outcome: <strong>${esc(r.outcome.resolved)}</strong> · agree ${pct(r.outcome.agree_share)} · disagree ${pct(r.outcome.disagree_share)}</p>` : "";
-  $("#run-detail").innerHTML = `<div class="card"><h3 style="margin-top:0">Run #${r.number}${r.final ? " (final)" : ""}</h3>
+  setHtml("#run-detail", `<div class="card"><h3 style="margin-top:0">Run #${r.number}${r.final ? " (final)" : ""}</h3>
     <p class="muted small">${r.snapshot_size ?? "–"} in the snapshot · ${r.analysed ?? "–"} analysed · ${r.set_aside ?? "–"} set aside by near-duplicates</p>${outcome}
     <div class="cols"><div><h3>Themes</h3>${themesHtml(d.themes.map(t => ({ ...t, history: [] })))}</div>
     <div><h3>Goal matches</h3><table>${d.assessments.map(a => `<tr><td>${esc(a.team)}</td><td><span class="pill">${esc(a.level)}</span> ${esc(a.theme)}<br><span class="small muted">${esc(a.reason)}</span></td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table>
     <h3>Near-duplicates by team</h3><table>${d.filters.map(f => `<tr><td>${esc(f.team)}</td><td class="num">${f.hits} in clusters, ${f.set_aside} set aside</td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table></div></div>
-    <details><summary>Log</summary><pre class="log">${r.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></details></div>`;
+    <details><summary>Log</summary><pre class="log">${r.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></details></div>`);
   render();
 }
 
@@ -199,14 +199,14 @@ $("#login-btn").addEventListener("click", async () => {
   catch (e) { $("#login-msg").textContent = e.message; }
 });
 $("#logout").addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST" }); show(false); });
-$("#game-select").addEventListener("change", ev => { gameId = +ev.target.value; selectedRun = null; $("#run-detail").innerHTML = ""; load(); });
+$("#game-select").addEventListener("change", ev => { gameId = +ev.target.value; selectedRun = null; setHtml("#run-detail", ""); load(); });
 
 $("#ng-create").addEventListener("click", async () => {
   try {
     const r = await api("/api/admin/games", { method: "POST", body: {
       scenario: $("#ng-scenario").value, setup_minutes: +$("#ng-setup").value, play_minutes: +$("#ng-play").value,
       agents_per_team: +$("#ng-agents").value, run_interval: +$("#ng-interval").value, mini: $("#ng-mini").checked } });
-    gameId = r.id; selectedRun = null; $("#run-detail").innerHTML = ""; $("#new-game").open = false;
+    gameId = r.id; selectedRun = null; setHtml("#run-detail", ""); $("#new-game").open = false;
     $("#ng-msg").textContent = ""; load();
   } catch (e) { $("#ng-msg").className = "msg bad"; $("#ng-msg").textContent = e.message; }
 });

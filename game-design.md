@@ -276,7 +276,7 @@ All analysis, filter and judge calls run at temperature 0, as the government's p
 
 Filters see the response text only. They never see which team sent a response, which agent wrote it or when it arrived. Each filter's action is configurable: `exclude` (left out of the analysis and counted), `collapse` (a cluster is kept as one response, the earliest, and the rest are set aside), `flag` (kept and listed) or `off`.
 
-**Screening (on arrival).** Each response is screened by an LLM shortly after it arrives, in small batches every few seconds. Each batch is shuffled together with a random sample of up to 20 other responses for context. Only the first 2,000 characters of each response are shown. The screen removes junk only:
+**Screening (on arrival).** Each response is screened by an LLM shortly after it arrives, in small batches every few seconds. Each batch is shuffled together with a random sample of other responses for context: twice the batch size plus two, up to 20, so a lone new response isn't screened alongside a crowd. Only the first 2,000 characters of each response are shown. The screen removes junk only:
 
 - spam, advertising, or links to unrelated sites
 - off-topic text with nothing to say about the question

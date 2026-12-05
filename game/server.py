@@ -41,6 +41,8 @@ app = FastAPI(title="Centaur Consultation", docs_url=None, redoc_url=None, lifes
 async def headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["Referrer-Policy"] = "no-referrer"  # team links carry a token; don't leak it to other sites
+    # Pages and scripts are small: revalidate every time, so nobody plays on a stale page after a deploy
+    response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 

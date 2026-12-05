@@ -126,7 +126,7 @@ function render() {
   const d = data, g = d.game, phase = d.phase;
   document.title = d.team.name;
   $("#team-name").textContent = d.team.name;
-  $("#crumbs").innerHTML = statusCrumbs(g.status);
+  setHtml("#crumbs", statusCrumbs(g.status));
   $("#team-line").textContent = `${d.team.type} · ${stanceText(d.team.stance)}`;
   if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }
 
@@ -164,19 +164,19 @@ function enterPhase(phase) {
     $("#sc-question").textContent = s.question;
     $("#team-description").textContent = d.team.description;
     $("#team-stance").textContent = stanceText(d.team.stance);
-    $("#questions").innerHTML = d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join("");
+    setHtml("#questions", d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join(""));
     $("#alignment").value = d.team.alignment || "";
   }
   if (phase === "goal") {
-    $("#suggestions").innerHTML = d.suggestions.map((x, i) => `<label class="choice">
+    setHtml("#suggestions", d.suggestions.map((x, i) => `<label class="choice">
         <input type="radio" name="suggestion" value="${i}"><span>${esc(x.goal)}</span>
-        <span class="themes muted small">Themes it aims for: ${x.themes.map(esc).join("; ")}</span></label>`).join("");
+        <span class="themes muted small">Themes it aims for: ${x.themes.map(esc).join("; ")}</span></label>`).join(""));
   }
 }
 
 function stats() {
   const d = data, c = d.game.clock, day = gameDay(c);
-  const cells = [[timeLeft(c), "time"]];
+  const cells = [[timeLeft(c), "game clock"]];
   if (day != null) cells.push([`Day ${Math.floor(day)} of ${c.days}`, "in the consultation"]);
   if (d.game.next_run_at) cells.push([clock(d.game.next_run_at), `next analysis (every ${d.game.run_interval_minutes} min)`]);
   if (d.counts) {
@@ -184,30 +184,30 @@ function stats() {
     cells.push([d.counts.set_aside, "set aside by the screen"]);
     if (d.counts.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
   }
-  $("#stats").innerHTML = cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join("");
+  setHtml("#stats", cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join(""));
 }
 
 function renderAnalysis() {
   const a = data.analysis;
   $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every team. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
-  $("#themes").innerHTML = themesHtml(a.themes);
-  $("#events").innerHTML = eventsHtml(data.events);
+  setHtml("#themes", themesHtml(a.themes));
+  setHtml("#events", eventsHtml(data.events));
 }
 
 function renderEvidence() {
   const d = data;
   if (!d.evidence_ready) {
-    $("#evidence").innerHTML = '<p class="muted">Preparing your evidence…</p>';
+    setHtml("#evidence", '<p class="muted">Preparing your evidence…</p>');
     $("#example").textContent = "";
     return;
   }
   const open = document.activeElement?.closest?.("#evidence");
   if (!open) {
-    $("#evidence").innerHTML = d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}">
+    setHtml("#evidence", d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}">
         <input type="checkbox" data-ev="${e.id}" ${e.active ? "checked" : ""}>
         <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
-        <span class="content">${esc(e.content)}</span></label>`).join("");
+        <span class="content">${esc(e.content)}</span></label>`).join(""));
   }
   const key = d.evidence.filter(e => e.active).map(e => e.id).join(",");
   if (d.example && key === exampleKey) return;
@@ -233,15 +233,15 @@ async function fetchExample() {
 function renderAgents() {
   const d = data;
   const label = a => a.status === "scheduled" ? `writes at ${clockSec(a.write_at)}` : a.status;
-  $("#agents").innerHTML = d.agents.map(a => `<tr><td class="num">${a.number}</td>
-      <td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td><td>${esc(label(a))}</td></tr>`).join("");
+  setHtml("#agents", d.agents.map(a => `<tr><td class="num">${a.number}</td>
+      <td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td><td>${esc(label(a))}</td></tr>`).join(""));
   const titles = Object.fromEntries((d.evidence || []).map(e => [e.id, e.title]));
   const open = new Set([...document.querySelectorAll("#submissions details[open]")].map(x => x.dataset.id));
-  $("#submissions").innerHTML = d.submissions.length ? d.submissions.map(s => `<details class="card" data-id="${s.id}" ${open.has(String(s.id)) ? "open" : ""}>
+  setHtml("#submissions", d.submissions.length ? d.submissions.map(s => `<details class="card" data-id="${s.id}" ${open.has(String(s.id)) ? "open" : ""}>
       <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span></summary>
       ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
       ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? ["evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
-      <p class="prose">${esc(s.text)}</p></details>`).join("") : '<p class="muted">None yet.</p>';
+      <p class="prose">${esc(s.text)}</p></details>`).join("") : '<p class="muted">None yet.</p>');
 }
 
 async function act(fn, msg) {
