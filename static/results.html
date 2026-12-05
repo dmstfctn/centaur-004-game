@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <div class="row"><h1 class="grow" id="title">Results</h1><span id="crumbs"></span></div>
+  <p class="question" id="question"></p>
+  <p class="msg" id="msg"></p>
+  <div id="results" class="hidden">
+    <div class="card" id="outcome"></div>
+    <h2>Final themes</h2>
+    <p class="muted small" id="themes-note"></p>
+    <div id="themes"></div>
+    <h2>Teams</h2>
+    <p class="muted small">There's no winner. Goal satisfaction: the share of analysed responses in themes that satisfy the team's goal (partial matches count half). Share in themes: of the team's responses, how many were analysed and landed in a theme. Evidence-rich: responses the analysis found rich in evidence. Charts show each across runs.</p>
+    <div id="teams"></div>
+    <h2>In the news during the consultation</h2>
+    <div id="events"></div>
+  </div>
+</main>
+<script src="/static/common.js"></script>
+<script>
+const gameId = +location.pathname.split("/").pop();
+let timer = null;
+
+async function load() {
+  let d;
+  try { d = await api(`/api/results/${gameId}`); }
+  catch (e) {
+    $("#msg").textContent = e.status === 403 ? "The results appear here when the final analysis is done. This page checks every few seconds." : e.message;
+    timer ??= setInterval(load, 5000);
+    return;
+  }
+  clearInterval(timer);
+  $("#msg").textContent = d.game.status === "results" ? "" : "Not final yet: you're seeing this as the GM.";
+  render(d);
+}
+
+function metric(label, value, series, fmt) {
+  return `<div><span class="big">${value}</span><span class="muted small">${label}</span>${sparkline(series, 120, 28, label + " across runs")}</div>`;
+}
+
+function render(d) {
+  const s = d.game.scenario;
+  document.title = "Results: " + s.title;
+  $("#title").textContent = s.title;
+  $("#question").textContent = s.question;
+  $("#crumbs").innerHTML = statusCrumbs(d.game.status);
+  $("#results").classList.remove("hidden");
+  const o = d.final_run?.outcome;
+  $("#outcome").innerHTML = o ? `<h2 style="margin-top:0">The consultation came out <u>${o.resolved === "split" ? "split" : o.resolved === "for" ? "for the proposal" : "against the proposal"}</u></h2>
+    <p>${pct(o.agree_share)} of analysed responses are in themes that agree with the question, ${pct(o.disagree_share)} in themes that disagree (a response in both counts in both).</p>
+    <p>${d.teams.map(t => `${esc(t.name)} was ${stanceText(t.stance)}`).join("; ")}.</p>` : '<p class="muted">No final analysis.</p>';
+  $("#themes-note").textContent = d.final_run ? `From the final analysis (#${d.final_run.number}) of ${d.final_run.analysed} responses. Each theme is marked agree, disagree or unclear.` : "";
+  $("#themes").innerHTML = themesHtml(d.themes);
+  $("#teams").innerHTML = d.teams.map(t => {
+    const m = t.metrics, titles = Object.fromEntries(t.evidence.map(e => [e.id, e.title]));
+    return `<div class="card">
+      <div class="row"><h3 class="grow" style="margin:0">${esc(t.name)} ${t.bot ? '<span class="pill">played by a bot</span>' : ""}</h3><span class="pill">${esc(stanceText(t.stance))}</span></div>
+      <p><span class="muted">Goal:</span> <strong>${esc(t.goal || "none chosen")}</strong></p>
+      <div class="metrics">
+        ${metric("goal satisfaction", m ? m.goal_satisfaction.toFixed(3) : "–", t.series.goal_satisfaction)}
+        ${metric("share in themes", m ? pct(m.share_in_themes) : "–", t.series.share_in_themes)}
+        ${metric("evidence-rich responses", m ? m.evidence_rich : "–", t.series.evidence_rich)}
+      </div>
+      ${t.goal_matches.length ? `<p class="small">Themes that satisfy the goal: ${t.goal_matches.map(a => `<span class="pill">${esc(a.level)}</span> ${esc(a.theme)}`).join("; ")}</p>` : '<p class="small muted">No final theme satisfies the goal.</p>'}
+      <details><summary>Alignment</summary><p class="prose">${esc(t.alignment || "(none)")}</p></details>
+      <details><summary>Evidence (${t.evidence.length})</summary>${t.evidence.map(e => `<p><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span> ${e.active ? "" : '<span class="pill">off at the end</span>'}<br><span class="small">${esc(e.content)}</span></p>`).join("")}</details>
+      <details><summary>Agents (${t.agents.length})</summary><table>${t.agents.map(a => `<tr><td class="num">${a.number}</td><td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td>
+        <td class="small">${esc([a.persona.register, a.persona.tone, a.persona.length, a.persona.evidence_habit].join(", "))}</td><td>${esc(a.status)}</td></tr>`).join("")}</table></details>
+      <details><summary>Responses (${t.submissions.length})</summary>${t.submissions.map(x => `<div class="card">
+        <p class="small muted">${esc(x.agent || "Agent")} · ${x.words} words · <span class="pill">${esc(x.screen)}</span>${x.near_duplicate_set_aside ? ' <span class="pill">near-duplicate set aside</span>' : ""}${x.evidence_rich ? ' <span class="pill">evidence-rich</span>' : ""}
+          ${x.themes.length ? "<br>Themes: " + x.themes.map(esc).join("; ") : ""}
+          ${x.evidence_used.length || x.invented ? "<br>Drew on: " + [...x.evidence_used.map(id => titles[id] || "evidence"), ...(x.invented ? ["evidence of its own"] : [])].map(esc).join("; ") : ""}</p>
+        <p class="prose">${esc(x.text)}</p></div>`).join("")}</details>
+    </div>`;
+  }).join("");
+  $("#events").innerHTML = eventsHtml(d.events);
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+// Shared by every page: API calls, formatting, small bits of rendering.
+
+async function api(path, options = {}) {
+  const init = { method: options.method || "GET", headers: {} };
+  if (options.body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+  const r = await fetch(path, init);
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = {}; }
+  if (!r.ok) {
+    const err = new Error(data.error || data.detail || `HTTP ${r.status}`);
+    err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+
+const $ = (sel, root = document) => root.querySelector(sel);
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function pct(x, digits = 1) { return x == null ? "–" : (x * 100).toFixed(digits) + "%"; }
+
+function clock(t) { return t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–"; }
+
+function clockSec(t) { return t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–"; }
+
+function duration(seconds) {
+  if (seconds == null) return "–";
+  seconds = Math.max(0, Math.round(seconds));
+  const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+// Server time minus local time, so countdowns are right even if this machine's clock is off
+let clockSkew = 0;
+function syncClock(serverNow) { if (serverNow) clockSkew = serverNow - Date.now() / 1000; }
+function now() { return Date.now() / 1000 + clockSkew; }
+
+// What the clock says for a game: time left in setup or play, and the game day
+function timeLeft(c) {
+  if (c.status === "setup") return duration(c.setup_ends_at - now()) + " of setup left";
+  if (c.status === "preparing") return "preparing your agents";
+  if (c.status === "play") return duration(c.play_ends_at - now()) + " left";
+  if (c.status === "analysing") return "final analysis running";
+  return "ended";
+}
+
+function gameDay(c) {
+  if (!c.play_started_at) return null;
+  const t = Math.min(now(), c.play_ends_at);
+  return Math.max(0, Math.min(c.days, (t - c.play_started_at) / (c.play_ends_at - c.play_started_at) * c.days));
+}
+
+// The game's stage as breadcrumbs: setup > play > analysis > results, the current one underlined
+function statusCrumbs(status) {
+  const current = { setup: 0, preparing: 0, play: 1, analysing: 2, results: 3 }[status];
+  const steps = ["setup", "play", "analysis", "results"];
+  return `<span class="crumbs" aria-label="Game stage: ${esc(status)}">` + steps.map((label, i) =>
+    `<span class="${i === current ? "current" : ""}" ${i === current ? 'aria-current="step"' : ""}>${label}</span>`)
+    .join('<span class="sep" aria-hidden="true">&gt;</span>') + "</span>";
+}
+
+// A series across runs as a tiny line; null where there's no value
+function sparkline(values, width = 120, height = 28, label = "across runs") {
+  const pts = values.map((v, i) => [i, v]).filter(([, v]) => v != null);
+  if (!pts.length) return "";
+  const max = Math.max(...values.filter(v => v != null), 0.01);
+  const x = i => values.length === 1 ? width / 2 : 3 + i * (width - 6) / (values.length - 1);
+  const y = v => height - 3 - v / max * (height - 6);
+  const line = pts.map(([i, v]) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const [li, lv] = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(label)}">
+    <polyline points="${line}"/><circle cx="${x(li)}" cy="${y(lv)}" r="2.5"/></svg>`;
+}
+
+// One theme: label, sparkline of its share across runs, share with a bar scaled to the largest
+function themeHtml(t, max) {
+  const position = t.position ? ` <span class="pill">${esc(t.position)}</span>` : "";
+  return `<div class="theme">
+    <div><span class="label">${esc(t.label)}</span> ${t.new ? '<span class="pill">new</span>' : ""}${position}</div>
+    <div class="spark-cell">${sparkline(t.history || [], 120, 28, "share across runs")}</div>
+    <div class="num">${pct(t.share)}${t.count != null ? ` <span class="muted small">(${t.count})</span>` : ""}
+      <div class="bar"><div style="width:${(t.share / (max || 1) * 100).toFixed(1)}%"></div></div></div>
+    <div class="desc">${esc(t.description)}</div>
+  </div>`;
+}
+
+function themesHtml(themes) {
+  if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
+  const max = Math.max(...themes.map(t => t.share), 0.01);
+  return themes.map(t => themeHtml(t, max)).join("");
+}
+
+function eventsHtml(events) {
+  if (!events.length) return '<p class="muted">Nothing in the news yet.</p>';
+  return `<ul class="events">${events.slice().reverse().map(e =>
+    `<li><span class="muted small">Day ${Math.round(e.day)}</span> <strong>${esc(e.title)}</strong><br>${esc(e.text)}</li>`).join("")}</ul>`;
+}
+
+function stanceText(stance) { return stance === "for" ? "in favour" : "against"; }
+
+function wordCount(s) { return (s.trim().match(/\S+/g) || []).length; }

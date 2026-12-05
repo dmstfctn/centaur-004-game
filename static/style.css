@@ -1,0 +1,84 @@
+/* Plain on purpose: default text colour on white, the default serif, default sizes, browser-default controls.
+   Areas are separated by 1px solid black. Only layout lives here. See /styleguide for every element and module. */
+
+:root { color-scheme: light; --line: 1px solid #000; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; font-family: Times, "Times New Roman", serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+
+/* Areas */
+.card { border: var(--line); padding: 14px 16px; margin: 10px 0; }
+.question { border-left: var(--line); padding-left: 12px; margin: 10px 0; }
+pre { border: var(--line); padding: 10px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.log { max-height: 260px; overflow-y: auto; white-space: pre; word-break: normal; }
+.prose { white-space: pre-wrap; }
+
+/* Layout helpers */
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.grow { flex: 1; min-width: 200px; }
+.hidden { display: none !important; }
+nav { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; }
+.stats div span { display: block; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 24px; }
+
+/* .muted, .small and .big mark secondary, fine-print and headline-number text in the markup: unstyled for now */
+.pill { border: var(--line); padding: 0 4px; white-space: nowrap; }
+
+/* Game status breadcrumbs: setup > play > analysis > results, the current one underlined */
+.crumbs { white-space: nowrap; }
+.crumbs .sep { margin: 0 .3em; }
+.crumbs .current { text-decoration: underline; }
+
+/* Forms */
+label { display: block; margin: 8px 0 3px; }
+input[type=text], input[type=password], input[type=number], textarea, select { width: 100%; }
+textarea { min-height: 160px; resize: vertical; }
+.msg { margin: 8px 0; min-height: 1.4em; }
+.msg.bad:not(:empty)::before { content: "Error: "; }
+
+/* Choices: suggested goals, teams to pick */
+.choice { display: grid; grid-template-columns: 24px 1fr; gap: 4px 8px; padding: 10px 0; border-bottom: var(--line); }
+.choice > input { margin-top: 4px; }
+.choice .themes { grid-column: 2; }
+
+/* Evidence: one row per piece, with its switch */
+.evidence { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: var(--line); }
+.evidence > input { margin-top: 4px; }
+.evidence .content { grid-column: 2; }
+.evidence.off .content { text-decoration: line-through; }
+
+/* Tables */
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.clickable { cursor: pointer; } tr.clickable:hover td { text-decoration: underline; }
+tr.selected { outline: 2px solid #000; }
+
+/* Themes: share bar and sparkline */
+.theme { display: grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: var(--line); }
+.theme .desc { grid-column: 1 / -1; }
+.bar { height: 8px; border: var(--line); }
+.bar > div { height: 100%; background: #000; }
+.spark { width: 120px; height: 28px; }
+.spark polyline { fill: none; stroke: #000; stroke-width: 1; }
+.spark circle { fill: #000; }
+
+/* Timeline of world events */
+.events { list-style: none; padding: 0; margin: 0; }
+.events li { padding: 6px 0; border-bottom: var(--line); }
+
+/* Results: one card per team, small charts of each metric across runs */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 20px; }
+.metrics div span { display: block; }
+
+/* Admin: the run log, controls, the settings grid */
+.controls button { margin: 2px 0; }
+.settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; }
+
+@media (max-width: 600px) {
+  main { padding: 16px; }
+  .theme { grid-template-columns: 1fr 70px; }
+  .theme .spark-cell { display: none; }
+  th.hide-narrow, td.hide-narrow { display: none; }
+}

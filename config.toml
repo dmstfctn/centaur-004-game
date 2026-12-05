@@ -10,8 +10,8 @@ database = "var/game.db"
 env_file = ".env"
 
 [game.timing]
-setup_minutes = 15
-play_minutes = 30
+setup_minutes = 15.0
+play_minutes = 30.0
 # Agents finish writing this long before play ends, so the final run sees every response
 write_margin_seconds = 45
 
@@ -57,7 +57,7 @@ pieces = 5
 types = ["newspaper article", "academic study", "civil society response", "social media post", "rumour"]
 
 [game.runs]
-interval_minutes = 5
+interval_minutes = 5.0
 # Interim runs analyse a random sample of at most this many; 0 = off (analyse everything)
 interim_sample_cap = 0
 
@@ -65,10 +65,11 @@ interim_sample_cap = 0
 # The screen runs as responses arrive; near-duplicates at each run.
 [game.filters.screen]
 action = "exclude"
-# Responses screened per call, how many others are mixed in for context, and how often to screen
+# Responses screened per call, how many others are mixed in for context at most (twice the batch, plus 2, if
+# fewer), and how often to look for new responses
 batch = 10
 context = 20
-interval_seconds = 3
+interval_seconds = 5
 
 [game.filters.near_duplicate]
 action = "collapse"

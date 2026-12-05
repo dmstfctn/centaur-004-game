@@ -1,0 +1,177 @@
+"""A simulated game through the HTTP API, for testing, timing and cost: the GM creates a game and hands every team to
+a bot; the bots align, lock goals, change evidence and start their agents as a player would.
+
+    uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
+
+Every model runs on gpt-4.1-mini unless --full. The admin password comes from ADMIN_PASSWORD, .env or a prompt.
+The report (runs, metrics, outcome, screening, near-duplicates, spend) is printed and written to var/sim-<time>.json.
+"""
+
+import argparse
+import getpass
+import json
+import os
+import threading
+import time
+
+import httpx
+
+from .config import ROOT, load_config
+
+ALIGNMENTS = [
+    "Lawful good. A tight-knit, mostly middle-class group of parents who organise through the forum; well connected to "
+    "local councillors and school governors, with a few members working in the NHS. We trust evidence and official "
+    "advice, and we're angry about retailers who ignore voluntary rules.",
+    "Chaotic neutral. A loose Discord community, mostly 15 to 22, working-class and suspicious of politicians. No money "
+    "but huge reach through streams. Members argue a lot, but they all hate being told what to do.",
+    "Lawful neutral. A trade body run by a board of operators, with paid staff, a lobbyist and good contacts in "
+    "the department. Members are mostly small family firms who worry about costs; we prefer measured, technical "
+    "arguments and want to be seen as responsible.",
+]
+OWN_GOAL = "Get a theme saying that a ban would hurt grassroots e-sport events and the young people who run them."
+OWN_EVIDENCE = {"title": "Post on a gaming forum, 3 days ago",
+                "content": "Our county league only exists because a drinks brand pays for the venue and the prizes. "
+                           "If they pull out, 200 kids lose their Saturday tournaments. Nobody asked us."}
+
+
+def say(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+class Bot:
+    def __init__(self, url: str, token: str, plan: int):
+        self.http = httpx.Client(base_url=url, headers={"Authorization": f"Bearer {token}"}, timeout=120)
+        self.plan, self.log, self.error = plan, [], None
+
+    def state(self) -> dict:
+        r = self.http.get("/api/team")
+        r.raise_for_status()
+        return r.json()
+
+    def wait(self, test, what: str, timeout: float = 900) -> dict:
+        end = time.time() + timeout
+        while time.time() < end:
+            s = self.state()
+            if test(s):
+                return s
+            time.sleep(2)
+        raise TimeoutError(f"{what}: timed out")
+
+    def call(self, method: str, path: str, **kw) -> dict:
+        r = self.http.request(method, path, **kw)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{method} {path}: {r.status_code} {r.text}")
+        return r.json()
+
+    def play(self):
+        try:
+            self._play()
+        except Exception as e:
+            self.error = f"{type(e).__name__}: {e}"
+            say(f"bot {self.plan}: {self.error}")
+
+    def _play(self):
+        s = self.state()
+        name = s["team"]["name"]
+        self.call("POST", "/api/alignment", json={"text": ALIGNMENTS[self.plan % 3], "confirm": True})
+        s = self.wait(lambda s: s["phase"] == "goal", "goal phase")
+        say(f"{name}: suggestions: " + " | ".join(x["goal"][:70] for x in s["suggestions"]))
+        if self.plan == 1:  # its own goal
+            self.call("POST", "/api/goal", json={"goal": OWN_GOAL})
+        else:
+            i = 0 if self.plan == 0 else 1
+            self.call("POST", "/api/goal", json={"goal": s["suggestions"][i]["goal"], "choice": i})
+        t0 = time.time()
+        s = self.wait(lambda s: s.get("evidence_ready"), "evidence")
+        say(f"{name}: goal locked; evidence ready after {time.time() - t0:.0f}s: "
+            + "; ".join(f"{e['type']}: {e['title'][:40]}" for e in s["evidence"]))
+        if self.plan == 0:  # switch one piece off and look at the example
+            self.call("PATCH", f"/api/evidence/{s['evidence'][-1]['id']}", json={"active": False})
+            t0 = time.time()
+            ex = self.call("POST", "/api/example")
+            say(f"{name}: example in {time.time() - t0:.0f}s: {ex['text'][:120]}…")
+        if self.plan == 1:
+            self.call("POST", "/api/evidence", json=OWN_EVIDENCE)
+        n = self.call("POST", "/api/start")["agents"]
+        say(f"{name}: started {n} agents")
+        if self.plan == 2:  # after the first analysis, keep only the first two pieces
+            s = self.wait(lambda s: s["analysis"]["run"] or s["game"]["status"] != "play", "first run")
+            for e in s["evidence"][2:]:
+                self.call("DELETE", f"/api/evidence/{e['id']}")
+            say(f"{name}: after run 1, kept two pieces of evidence")
+
+
+def admin_password() -> str:
+    cfg = load_config()
+    return os.environ.get("ADMIN_PASSWORD") or cfg.secret("ADMIN_PASSWORD") or getpass.getpass("Admin password: ")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--url", default="http://127.0.0.1:8000")
+    p.add_argument("--scenario", default="energy-drinks")
+    p.add_argument("--setup", type=float, default=1)
+    p.add_argument("--play", type=float, default=6)
+    p.add_argument("--agents", type=int, default=8)
+    p.add_argument("--interval", type=float, default=2)
+    p.add_argument("--full", action="store_true", help="use the configured models, not gpt-4.1-mini")
+    a = p.parse_args()
+
+    gm = httpx.Client(base_url=a.url, timeout=120)
+    gm.post("/api/admin/login", json={"password": admin_password()}).raise_for_status()
+    r = gm.post("/api/admin/games", json={"scenario": a.scenario, "setup_minutes": a.setup, "play_minutes": a.play,
+                                          "agents_per_team": a.agents, "run_interval": a.interval, "mini": not a.full})
+    if r.status_code >= 400:
+        raise SystemExit(f"Couldn't create the game: {r.status_code} {r.text}")
+    gid = r.json()["id"]
+    say(f"game {gid} created")
+    teams = gm.get(f"/api/admin/state?game={gid}").json()["view"]["teams"]
+    bots = [Bot(a.url, gm.post(f"/api/admin/teams/{t['id']}/bot").json()["token"], i) for i, t in enumerate(teams)]
+    threads = [threading.Thread(target=b.play) for b in bots]
+    start = time.time()
+    for t in threads:
+        t.start()
+
+    status, seen_runs = None, set()
+    while True:
+        v = gm.get(f"/api/admin/state?game={gid}").json()["view"]
+        if v["game"]["status"] != status:
+            status = v["game"]["status"]
+            say(f"status: {status}")
+        for run in v["runs"]:
+            if run["id"] not in seen_runs and run["status"] in ("done", "error", "skipped"):
+                seen_runs.add(run["id"])
+                took = (run["finished_at"] or 0) - (run["started_at"] or 0)
+                say(f"run {run['number']}{' final' if run['final'] else ''}: {run['status']} in {took:.0f}s, "
+                    f"{run['analysed']} analysed, ${run['cost'] or 0:.3f} {run['error'] or ''}".strip())
+        if status == "results" or (status == "analysing" and any(r["final"] and r["status"] == "error" for r in v["runs"])):
+            break
+        if time.time() - start > (a.setup + a.play) * 60 + 900:
+            raise SystemExit("Timed out waiting for the results")
+        time.sleep(3)
+    for t in threads:
+        t.join(timeout=5)
+
+    res = gm.get(f"/api/results/{gid}").json()
+    v = gm.get(f"/api/admin/state?game={gid}").json()["view"]
+    report = {"game": gid, "minutes": round((time.time() - start) / 60, 1), "outcome": res["final_run"] and res["final_run"]["outcome"],
+              "themes": [(t["label"], t["share"], t["position"]) for t in res["themes"]],
+              "teams": [{"name": t["name"], "goal": t["goal"], "metrics": t["metrics"], "series": t["series"],
+                         "goal_matches": [(m["level"], m["theme"]) for m in t["goal_matches"]],
+                         "submitted": len(t["submissions"]),
+                         "screened_out": sum(x["screen"] in ("set aside", "flagged") for x in t["submissions"]),
+                         "near_duplicates_set_aside": sum(x["near_duplicate_set_aside"] for x in t["submissions"]),
+                         "invented": sum(x["invented"] for x in t["submissions"]),
+                         "words": [x["words"] for x in t["submissions"]]} for t in res["teams"]],
+              "runs": [{k: r[k] for k in ("number", "final", "status", "analysed", "cost")} | {"took": round((r["finished_at"] or 0) - (r["started_at"] or 0))}
+                       for r in v["runs"]],
+              "spend": v["spend"], "bot_errors": [b.error for b in bots if b.error], "error": v["game"]["error"]}
+    print(json.dumps(report, indent=1, ensure_ascii=False))
+    out = ROOT / "var" / f"sim-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    say(f"written to {out}")
+
+
+if __name__ == "__main__":
+    main()

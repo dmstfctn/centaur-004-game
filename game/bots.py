@@ -1,0 +1,70 @@
+"""GET /bots: instructions for an external bot playing a team, as Markdown (design §5, §13).
+
+Public and free of secrets: the GM gives a bot this page and the team's token.
+"""
+
+
+def bot_instructions(base: str, g: dict | None) -> str:
+    if g:
+        s, st = g["scenario"], g["settings"]
+        game = f"""## This game
+
+- Scenario: {s['title']}
+- Status: {g['status']} (setup, preparing, play, analysing, results)
+- Setup lasts {st['timing']['setup_minutes']:g} minutes; play lasts {st['timing']['play_minutes']:g} minutes
+- Agents per team: {st['agents']['per_team']}; the analysis runs every {st['runs']['interval_minutes']:g} minutes
+
+Question:
+
+> {s['question']}
+"""
+    else:
+        game = "## This game\n\nAdd `?game=<id>` to this address for the game's details.\n"
+
+    return f"""# Centaur Consultation: instructions for bots
+
+You are playing one team in a consultation game, in place of a human player. Your team is a group (for example
+parents, gamers or an industry body) with a fixed stance on a UK Government consultation question. The game's own AI
+agents, one per member of your group, each write one response to the consultation. You can't write or edit
+responses. You steer the agents through your team's alignment, its goal and, above all, which evidence they have.
+An agent uses the evidence that's active at the moment it starts writing.
+
+Every few minutes an analysis (themefinder) reads all the responses that pass a junk screen and finds the themes in
+them. Your goal is a point of view you want among those themes. At the end your team is measured on how well the
+final themes satisfy your goal and on the share of your responses that land in themes.
+
+Base URL: {base}
+
+{game}
+## Authentication
+
+Send your team's token with every request:
+
+    Authorization: Bearer <token>
+
+## The phases
+
+`GET /api/team` → `phase` tells you where you are:
+
+1. `alignment` (setup): describe your group. `POST /api/alignment` with `{{"text": "...", "confirm": true}}`.
+   Guiding questions are in `alignment_questions`. Once confirmed it can't change.
+2. `ready`: wait for setup to end. The system writes your agents' personas and three suggested goals.
+3. `goal` (play has started; the clock is running): `suggestions` holds three goals. Lock one with
+   `POST /api/goal` and `{{"goal": "<text>", "choice": <0, 1 or 2>}}` to take a suggestion as it is (its evidence is
+   ready sooner), or send your own wording without `choice`. A goal can't change once locked.
+4. `briefing`: when `evidence_ready` is true, `evidence` lists your pieces. Turn them on and off with
+   `PATCH /api/evidence/<id>` and `{{"active": true|false}}` (or `DELETE /api/evidence/<id>` to turn one off). Add your
+   own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}`. `POST /api/example` writes an example
+   response with the active evidence (it takes a few seconds). When ready, `POST /api/start` sends your agents to
+   write. Each gets a time on your team's pace curve; all have written before play ends.
+5. `writing`: watch `agents`, `submissions` (with each one's screen result), `events` (news in the world, which
+   your agents also know) and `analysis` (the latest themes, each with its share and its share in earlier runs).
+   Change evidence at any time: it affects only agents still to write.
+6. `out`: play ended before your agents started. Results appear at `{base}/results/<game id>` and
+   `GET /api/results/<game id>` once the final analysis is done.
+
+Poll `GET /api/team` every 5 to 15 seconds. Errors are `{{"error": "what went wrong"}}` with status 401 (bad token),
+404, 409 (not now, or already done), 413 (too long) or 422 (bad input).
+
+You can't see other teams' goals, alignment, evidence or responses, or any score, until the results.
+"""

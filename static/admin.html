@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <form class="card hidden" id="login" onsubmit="return false">
+    <h1 style="margin-top:0">Game master</h1>
+    <label for="password">Admin password</label><input type="password" id="password" autocomplete="current-password">
+    <div class="row" style="margin-top:10px"><button type="submit" id="login-btn">Log in</button><span class="msg bad" id="login-msg"></span></div>
+  </form>
+
+  <div id="app" class="hidden">
+    <nav><strong>Game master</strong><span class="grow"></span>
+      <label for="game-select" style="margin:0">Game</label><select id="game-select" style="width:auto"></select>
+      <button type="button" class="secondary" id="logout">Log out</button></nav>
+    <p class="msg bad" id="error"></p>
+
+    <details class="card" id="new-game">
+      <summary>New game</summary>
+      <label for="ng-scenario">Scenario</label><select id="ng-scenario"></select>
+      <div class="settings">
+        <div><label for="ng-setup">Setup minutes</label><input type="number" id="ng-setup" min="0.5" step="0.5"></div>
+        <div><label for="ng-play">Play minutes</label><input type="number" id="ng-play" min="1" step="0.5"></div>
+        <div><label for="ng-agents">Agents per team</label><input type="number" id="ng-agents" min="1" max="100"></div>
+        <div><label for="ng-interval">Analysis every (minutes)</label><input type="number" id="ng-interval" min="0.5" step="0.5"></div>
+      </div>
+      <label><input type="checkbox" id="ng-mini"> Every model on gpt-4.1-mini (for tests)</label>
+      <div class="row" style="margin-top:10px"><button type="button" id="ng-create">Create game</button><span class="msg" id="ng-msg"></span></div>
+      <p class="muted small">Other settings come from config.toml and the scenario's overrides.</p>
+    </details>
+
+    <div id="game" class="hidden">
+      <div class="row"><h1 class="grow" id="g-title"></h1><span id="g-crumbs"></span></div>
+      <p class="question" id="g-question"></p>
+      <div class="card">
+        <div class="row">
+          <div class="grow"><span class="big" id="g-time"></span><p class="muted small" id="g-times"></p></div>
+          <div class="controls row">
+            <button type="button" class="secondary" data-action="end_setup">End setup now</button>
+            <button type="button" class="danger" data-action="end_play">End play now</button>
+            <button type="button" class="secondary" data-action="skip" id="skip-btn">Skip next run</button>
+            <button type="button" class="secondary" data-action="run" id="run-btn">Run now</button>
+          </div>
+        </div>
+        <p class="msg" id="g-msg"></p>
+        <p class="msg bad hidden" id="g-error"></p>
+      </div>
+      <div class="card">
+        <p><span class="muted">Join link for players:</span></p>
+        <pre id="join-link"></pre>
+        <p class="small"><a id="results-link">Results page</a> · <a id="export-json">Export JSON</a> · <a id="export-zip">Export CSV (zip)</a> · <a id="bots-link">Bot instructions</a></p>
+      </div>
+
+      <h2>Teams</h2>
+      <table>
+        <thead><tr><th>Team</th><th>Phase</th><th>Agents</th><th class="num">Responses</th><th class="num">Screened out</th><th>Goal</th><th></th></tr></thead>
+        <tbody id="teams"></tbody>
+      </table>
+      <pre class="hidden" id="token-out"></pre>
+
+      <h2>Scores <span class="muted small">(GM only until the results)</span></h2>
+      <table>
+        <thead><tr><th>Team</th><th class="num">Goal satisfaction</th><th class="num">Share in themes</th><th class="num">Analysed / submitted</th><th class="num">Evidence-rich</th></tr></thead>
+        <tbody id="metrics"></tbody>
+      </table>
+
+      <h2>Analysis runs</h2>
+      <div id="active-run"></div>
+      <table>
+        <thead><tr><th>#</th><th>Status</th><th>Started</th><th class="num">Took</th><th class="num">Analysed</th><th class="num">Cost</th></tr></thead>
+        <tbody id="runs"></tbody>
+      </table>
+      <div id="run-detail"></div>
+
+      <div class="cols">
+        <div><h2>World events</h2><div id="events"></div></div>
+        <div><h2>Spend</h2><table><tbody id="spend"></tbody></table>
+          <p class="muted small">Estimated from token counts and the prices in config.toml.</p></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/static/common.js"></script>
+<script>
+let state = null, gameId = null, selectedRun = null;
+
+async function load() {
+  try {
+    state = await api("/api/admin/state" + (gameId ? `?game=${gameId}` : ""));
+  } catch (e) {
+    if (e.status === 401) { show(false); return; }
+    $("#error").textContent = e.message; return;
+  }
+  show(true);
+  $("#error").textContent = "";
+  syncClock(state.now);
+  render();
+}
+
+function show(app) { $("#app").classList.toggle("hidden", !app); $("#login").classList.toggle("hidden", app); }
+
+function render() {
+  const sel = $("#game-select");
+  const options = state.games.map(g => `<option value="${g.id}">#${g.id} ${esc(g.title.slice(0, 50))} (${g.status})</option>`).join("");
+  if (sel.innerHTML !== options) sel.innerHTML = options;
+  if (!$("#ng-scenario").options.length) {
+    $("#ng-scenario").innerHTML = state.scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.teams} teams)</option>`).join("");
+    const d = state.defaults;
+    $("#ng-setup").value = d.timing.setup_minutes; $("#ng-play").value = d.timing.play_minutes;
+    $("#ng-agents").value = d.agents.per_team; $("#ng-interval").value = d.runs.interval_minutes;
+  }
+  const v = state.view;
+  $("#game").classList.toggle("hidden", !v);
+  if (!v) { $("#new-game").open = true; return; }
+  gameId = v.game.id;
+  sel.value = gameId;
+  const g = v.game, c = g.clock;
+  $("#g-title").textContent = g.title;
+  $("#g-crumbs").innerHTML = statusCrumbs(g.status);
+  $("#g-question").textContent = g.question;
+  $("#join-link").textContent = `${state.base_url}/join/${g.join_code}`;
+  $("#results-link").href = `/results/${g.id}`;
+  $("#export-json").href = `/api/export/${g.id}.json`;
+  $("#export-zip").href = `/api/export/${g.id}.zip`;
+  $("#bots-link").href = `/bots?game=${g.id}`;
+  $("#g-times").textContent = [c.setup_ends_at && `setup ends ${clock(c.setup_ends_at)}`, c.play_started_at && `play ${clock(c.play_started_at)}–${clock(c.play_ends_at)}`,
+    g.next_run_at && `next run ${clock(g.next_run_at)}`, `runs every ${g.settings.runs.interval_minutes} min`,
+    g.settings.models.analysis === "gpt-4.1-mini" ? "models on mini" : null].filter(Boolean).join(" · ");
+  document.querySelector('[data-action="end_setup"]').disabled = g.status !== "setup";
+  document.querySelector('[data-action="end_play"]').disabled = g.status !== "play";
+  $("#skip-btn").dataset.action = g.skip_next ? "unskip" : "skip";
+  $("#skip-btn").textContent = g.skip_next ? "Don't skip next run" : "Skip next run";
+  $("#skip-btn").disabled = g.status !== "play";
+  $("#run-btn").textContent = g.status === "play" ? "Run now" : "Rerun final analysis";
+  $("#run-btn").disabled = !["play", "analysing", "results"].includes(g.status) || !!v.active_run;
+  $("#g-error").classList.toggle("hidden", !g.error);
+  $("#g-error").innerHTML = g.error ? `${esc(g.error)} <button type="button" class="secondary" data-action="clear_error">Clear</button>` : "";
+
+  $("#teams").innerHTML = v.teams.map(t => {
+    const agents = Object.entries(t.agents).map(([k, n]) => `${n} ${k}`).join(", ") || "–";
+    const buttons = !t.claimed_at && g.status === "setup" ? `<button type="button" class="secondary" data-bot="${t.id}">Play by bot</button>`
+      : t.claimed_at ? `<button type="button" class="secondary" data-reissue="${t.id}">New link</button>` : "";
+    return `<tr><td><strong>${esc(t.name)}</strong> ${t.bot ? '<span class="pill">bot</span>' : ""}<br><span class="muted small">${esc(stanceText(t.stance))}</span>
+        ${t.alignment ? `<details><summary class="small">Alignment</summary><p class="small prose">${esc(t.alignment)}</p></details>` : ""}</td>
+      <td>${esc(t.phase)}</td><td class="small">${esc(agents)}</td><td class="num">${t.submitted}${t.pending ? ` <span class="muted small">(${t.pending} unscreened)</span>` : ""}</td>
+      <td class="num">${t.flagged}</td><td class="small">${esc(t.goal || "–")}</td><td>${buttons}</td></tr>`;
+  }).join("");
+
+  $("#metrics").innerHTML = v.metrics.length ? v.metrics.map(m => `<tr><td>${esc(m.team)}</td><td class="num">${m.goal_satisfaction.toFixed(3)}</td>
+      <td class="num">${pct(m.share_in_themes)}</td><td class="num">${m.analysed} / ${m.submitted}</td><td class="num">${m.evidence_rich}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="muted">No analysis yet</td></tr>';
+
+  const a = v.active_run;
+  $("#active-run").innerHTML = a ? `<div class="card"><strong>Run #${a.number} running</strong> · ${esc(a.step)} · ${duration(now() - a.started_at)}
+      <pre class="log">${a.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></div>` : "";
+  $("#runs").innerHTML = v.runs.length ? v.runs.map(r => `<tr class="${r.status === "skipped" ? "" : "clickable"} ${r.id === selectedRun ? "selected" : ""}" data-run="${r.status === "skipped" ? "" : r.id}">
+      <td>${r.status === "skipped" ? "–" : r.number}${r.final ? " final" : ""}</td><td><span class="pill">${esc(r.status)}</span>${r.error ? ` <span class="small">${esc(r.error.split("\n")[0])}</span>` : ""}</td>
+      <td>${clock(r.started_at)}</td><td class="num">${r.finished_at ? duration(r.finished_at - r.started_at) : ""}</td>
+      <td class="num">${r.analysed ?? ""}</td><td class="num">${r.cost != null ? "$" + r.cost.toFixed(3) : ""}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="muted">None yet</td></tr>';
+
+  $("#events").innerHTML = v.events.length ? `<ul class="events">${v.events.map(e => `<li><span class="muted small">Day ${e.day.toFixed(1)}${e.at ? " · " + clock(e.at) : ""}</span>
+      <strong>${esc(e.title)}</strong><br><span class="small">${esc(e.text)}</span></li>`).join("")}</ul>` : '<p class="muted">None in this scenario.</p>';
+  $("#spend").innerHTML = Object.entries(v.spend.by_purpose).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">$${x.toFixed(3)}</td></tr>`).join("")
+    + `<tr><td><strong>Total</strong></td><td class="num"><strong>$${v.spend.total.toFixed(3)}</strong></td></tr>`;
+  tick();
+}
+
+function tick() {
+  if (state?.view) $("#g-time").textContent = timeLeft(state.view.game.clock);
+}
+
+async function showRun(id) {
+  selectedRun = id;
+  const d = await api(`/api/admin/runs/${id}`);
+  const r = d.run;
+  const outcome = r.outcome ? `<p>Outcome: <strong>${esc(r.outcome.resolved)}</strong> · agree ${pct(r.outcome.agree_share)} · disagree ${pct(r.outcome.disagree_share)}</p>` : "";
+  $("#run-detail").innerHTML = `<div class="card"><h3 style="margin-top:0">Run #${r.number}${r.final ? " (final)" : ""}</h3>
+    <p class="muted small">${r.snapshot_size ?? "–"} in the snapshot · ${r.analysed ?? "–"} analysed · ${r.set_aside ?? "–"} set aside by near-duplicates</p>${outcome}
+    <div class="cols"><div><h3>Themes</h3>${themesHtml(d.themes.map(t => ({ ...t, history: [] })))}</div>
+    <div><h3>Goal matches</h3><table>${d.assessments.map(a => `<tr><td>${esc(a.team)}</td><td><span class="pill">${esc(a.level)}</span> ${esc(a.theme)}<br><span class="small muted">${esc(a.reason)}</span></td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table>
+    <h3>Near-duplicates by team</h3><table>${d.filters.map(f => `<tr><td>${esc(f.team)}</td><td class="num">${f.hits} in clusters, ${f.set_aside} set aside</td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table></div></div>
+    <details><summary>Log</summary><pre class="log">${r.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></details></div>`;
+  render();
+}
+
+async function act(fn) {
+  try { $("#g-msg").className = "msg"; $("#g-msg").textContent = ""; await fn(); await load(); }
+  catch (e) { $("#g-msg").className = "msg bad"; $("#g-msg").textContent = e.message; }
+}
+
+$("#login-btn").addEventListener("click", async () => {
+  try { await api("/api/admin/login", { method: "POST", body: { password: $("#password").value } }); $("#password").value = ""; load(); }
+  catch (e) { $("#login-msg").textContent = e.message; }
+});
+$("#logout").addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST" }); show(false); });
+$("#game-select").addEventListener("change", ev => { gameId = +ev.target.value; selectedRun = null; $("#run-detail").innerHTML = ""; load(); });
+
+$("#ng-create").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/admin/games", { method: "POST", body: {
+      scenario: $("#ng-scenario").value, setup_minutes: +$("#ng-setup").value, play_minutes: +$("#ng-play").value,
+      agents_per_team: +$("#ng-agents").value, run_interval: +$("#ng-interval").value, mini: $("#ng-mini").checked } });
+    gameId = r.id; selectedRun = null; $("#run-detail").innerHTML = ""; $("#new-game").open = false;
+    $("#ng-msg").textContent = ""; load();
+  } catch (e) { $("#ng-msg").className = "msg bad"; $("#ng-msg").textContent = e.message; }
+});
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-action]");
+  if (b) {
+    if (b.dataset.action === "end_play" && !confirm("End play now? Agents still to write will stop.")) return;
+    act(() => api(`/api/admin/games/${gameId}/action/${b.dataset.action}`, { method: "POST" }));
+  }
+  const bot = ev.target.closest("button[data-bot]"), re = ev.target.closest("button[data-reissue]");
+  if (bot || re) {
+    if (re && !confirm("Issue a new link for this team? The old one stops working.")) return;
+    act(async () => {
+      const r = await api(bot ? `/api/admin/teams/${bot.dataset.bot}/bot` : `/api/admin/teams/${re.dataset.reissue}/token`, { method: "POST" });
+      $("#token-out").textContent = bot ? `Bot token (shown once): ${r.token}\nInstructions: ${r.instructions}\nPlayer link: ${r.link}` : `New team link (shown once): ${r.link}`;
+      $("#token-out").classList.remove("hidden");
+    });
+  }
+  const row = ev.target.closest("tr[data-run]");
+  if (row && row.dataset.run) showRun(+row.dataset.run);
+});
+
+load();
+setInterval(load, 3000);
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

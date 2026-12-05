@@ -43,7 +43,7 @@ Create {n} different members of this group, one for each SLOT below. Each slot f
 SLOTS:
 {slots}
 
-For each slot return: the slot number, a name, an age that fits the group, an occupation or circumstance, where in the UK they live, how the issue touches their life (one or two sentences), and a one-line summary of who they are (under 15 words)."""
+For each slot return: the slot number, a name, an age that fits the group, an occupation or circumstance, where in the UK they live, how the issue touches their life (one or two sentences), the one point they most want to make (different for every member: between them, the members should cover many different arguments, not the same few), and a one-line summary of who they are (under 15 words)."""
 
 
 class Persona(BaseModel):
@@ -53,6 +53,7 @@ class Persona(BaseModel):
     occupation: str
     location: str
     relation: str = Field(description="How the issue touches their life, one or two sentences")
+    main_point: str = Field(description="The one point this member most wants to make")
     summary: str = Field(description="Who they are, under 15 words")
 
 
@@ -101,7 +102,7 @@ async def make_personas(ai: AI, scenario: dict, team: dict, settings: dict, rng:
     for i, t in enumerate(traits):
         m = found.get(i + 1)
         filled = m.model_dump(exclude={"slot"}) if m else {
-            "name": f"Member {i + 1}", "age": 0, "occupation": "", "location": "", "relation": "", "summary": f"A member of {team['name']}"}
+            "name": f"Member {i + 1}", "age": 0, "occupation": "", "location": "", "relation": "", "main_point": "", "summary": f"A member of {team['name']}"}
         out.append({**t, **filled})
     return out
 
@@ -182,6 +183,7 @@ async def make_evidence(ai: AI, scenario: dict, team: dict, goal: str, settings:
 # ---------------------------------------------------------------- responses
 
 RESPOND = """You are {name}, {age}: {occupation}, from {location}. {relation}
+The point you most want to make: {main_point}
 
 You belong to this group:
 {team}
@@ -196,6 +198,8 @@ You are responding, as yourself, to a UK Government public consultation.
 Write your response to the question. Write as you really would:
 - in a {register} register, {tone} in tone, about {low} to {high} words
 - in your own voice, with your own reasons and experience; argue in a way that serves the group's aim, but don't sound like a campaign
+- lead with the point you most want to make; make one or two points well rather than covering every argument
+- don't open by restating the question or the proposal (no "Banning…", "I agree/disagree that…"); start from your own situation, an example, a reason or a reaction
 - you {evidence_habit}{evidence_rule}
 - answer the question; start however you like, not with a stock opening
 - plain text only, no headings, no sign-off with a name
@@ -206,7 +210,8 @@ Return the response, the numbers of any evidence items you drew on, and whether 
 class Written(BaseModel):
     response: str
     evidence_used: list[int] = Field(description="Numbers of the evidence items drawn on; empty if none")
-    own_evidence: bool = Field(description="True if the response cites evidence not in the list")
+    own_evidence: bool = Field(description="True only if the response cites a specific study, statistic, article, report or "
+                                            "quote that is not in the numbered list. Personal experience doesn't count")
 
 
 def respond_prompt(scenario: dict, team: dict, persona: dict, goal: str, evidence: list[dict], events: list[dict],
@@ -224,7 +229,8 @@ def respond_prompt(scenario: dict, team: dict, persona: dict, goal: str, evidenc
     low, high = persona["words"]
     return RESPOND.format(name=persona["name"], occupation=persona.get("occupation") or "a member of the group",
                           location=persona.get("location") or "the UK", age=persona.get("age") or "",
-                          relation=persona.get("relation", ""), team=team_brief(scenario, team), goal=goal,
+                          relation=persona.get("relation", ""), main_point=persona.get("main_point") or "your own view",
+                          team=team_brief(scenario, team), goal=goal,
                           consultation=consultation_brief(scenario), events=news, evidence=ev,
                           register=persona["register"], tone=persona["tone"], low=low, high=high,
                           evidence_habit=persona["evidence_habit"], evidence_rule=rule)

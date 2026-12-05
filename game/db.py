@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS games (
     play_ends_at REAL,
     ended_at REAL,                   -- when agents were stopped
     skip_next INTEGER NOT NULL DEFAULT 0,
+    run_slot INTEGER NOT NULL DEFAULT 0,   -- the last interim run slot dealt with (run or skipped)
     error TEXT                       -- the last background error, for the GM
 );
 
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS teams (
     confirmed_at REAL,               -- the player confirmed their alignment
     suggestions TEXT NOT NULL DEFAULT '[]',  -- [{"goal", "themes", "evidence": [...] or null}]
     goal TEXT,
+    goal_choice INTEGER,             -- the suggestion the goal is, unchanged; NULL if edited or the player's own
     goal_themes TEXT NOT NULL DEFAULT '[]',
     goal_locked_at REAL,
     agents_started_at REAL

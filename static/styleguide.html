@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Styleguide</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <!-- Every element and the key modules, on sample data, with the real style.css and common.js. Edit style.css and reload.
+       Modules drawn by common.js (breadcrumbs, themes, sparklines, events) use the same functions as the pages. -->
+  <h1>Styleguide</h1>
+  <p>Everything the pages use, on sample data. It loads the real <code>/static/style.css</code> and <code>/static/common.js</code>: edit the stylesheet and reload.</p>
+  <nav><a href="#text">Text</a><a href="#status">Status</a><a href="#forms">Forms</a><a href="#tables">Tables</a>
+    <a href="#play">Player page</a><a href="#results">Results</a><a href="#admin">Admin</a></nav>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="text">Text</h2>
+  <div class="card">
+    <h1>Heading 1: page title</h1>
+    <h2>Heading 2: section</h2>
+    <h3>Heading 3: subsection</h3>
+    <p>Body text with <a href="#text">a link</a>, <strong>strong</strong>, <em>emphasis</em> and <code>inline code</code>.</p>
+    <p class="muted">.muted: secondary text, e.g. a team's type and stance.</p>
+    <p class="small">.small: fine print under forms and tables.</p>
+    <p class="muted small">.muted.small: the usual combination for notes.</p>
+    <p><span class="big">12:05 left</span> (.big: the numbers in a stats row)</p>
+    <p class="question">.question: Do you agree or disagree that the sale of high-caffeine energy drinks should be banned from all vending machines?</p>
+    <p class="prose">.prose keeps line breaks
+in text people wrote.</p>
+    <ul><li>List item</li><li>List item</li></ul>
+    <pre>pre: a link to keep or copy
+https://example.org/play?t=abc123</pre>
+    <details><summary>details / summary</summary><p>Hidden content.</p></details>
+    <p>Pills: <span class="pill">new</span> <span class="pill">passed</span> <span class="pill">set aside</span> <span class="pill">pending</span> <span class="pill">agree</span> <span class="pill">bot</span></p>
+  </div>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="status">Status breadcrumbs</h2>
+  <div class="card" id="crumbs"></div>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="forms">Forms</h2>
+  <form class="card" onsubmit="return false">
+    <label for="f-text">Text input</label><input type="text" id="f-text" placeholder="Placeholder">
+    <label for="f-pass">Password</label><input type="password" id="f-pass" value="secret">
+    <div class="settings">
+      <div><label for="f-num">Number (in .settings)</label><input type="number" id="f-num" value="30"></div>
+      <div><label for="f-select">Select</label><select id="f-select"><option>energy-drinks</option></select></div>
+    </div>
+    <label for="f-area">Textarea</label><textarea id="f-area">Lawful good. A tight-knit group of parents…</textarea>
+    <label><input type="checkbox" checked> Checkbox</label>
+    <div class="row" style="margin-top:10px">
+      <button type="button">Button</button>
+      <button type="button" class="secondary">.secondary</button>
+      <button type="button" class="danger">.danger</button>
+      <button type="button" disabled>Disabled</button>
+    </div>
+    <p class="msg">.msg: a neutral message</p>
+    <p class="msg ok">.msg.ok: Saved.</p>
+    <p class="msg bad">.msg.bad: Your goal is already locked</p>
+  </form>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="tables">Tables</h2>
+  <table>
+    <thead><tr><th>Team</th><th class="num">Goal satisfaction</th><th class="num">Share in themes</th><th class="hide-narrow">Note (.hide-narrow)</th></tr></thead>
+    <tbody>
+      <tr class="clickable selected"><td>Mumsnet (.clickable.selected)</td><td class="num">0.312</td><td class="num">92.0%</td><td class="hide-narrow small">Hidden on narrow screens</td></tr>
+      <tr class="clickable"><td>Young e-sport gamers</td><td class="num">0.204</td><td class="num">87.5%</td><td class="hide-narrow small"></td></tr>
+      <tr><td colspan="4" class="muted">An empty-table row reads like this</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="play">Player page</h2>
+  <div class="row"><h1 class="grow">Mumsnet</h1><span class="crumbs-play"></span></div>
+  <p class="muted">individuals with personal views · in favour</p>
+  <div class="stats card">
+    <div><span class="big">18:42 left</span><span class="muted small">time</span></div>
+    <div><span class="big">Day 11 of 30</span><span class="muted small">in the consultation</span></div>
+    <div><span class="big">14:35</span><span class="muted small">next analysis (every 5 min)</span></div>
+    <div><span class="big">9 / 30</span><span class="muted small">responses written</span></div>
+    <div><span class="big">0</span><span class="muted small">set aside by the screen</span></div>
+  </div>
+  <h3>Choosing a goal (.choice)</h3>
+  <label class="choice"><input type="radio" name="sg"><span>Get a theme saying vending machines near schools make it too easy for children to buy energy drinks.</span>
+    <span class="themes muted small">Themes it aims for: Easy access near schools; Children buy without checks</span></label>
+  <label class="choice"><input type="radio" name="sg"><span>Make sure the themes include the effect of energy drinks on children's sleep and concentration.</span>
+    <span class="themes muted small">Themes it aims for: Harm to sleep; Poor concentration at school</span></label>
+  <div class="card"><span class="muted">Your goal:</span> <strong>Get a theme saying vending machines near schools make it too easy for children to buy energy drinks.</strong></div>
+  <h3>Evidence (.evidence; .off when switched off)</h3>
+  <label class="evidence"><input type="checkbox" checked><span><strong>Teachers' survey, May 2026</strong> <span class="pill">academic study</span></span>
+    <span class="content">Seven in ten secondary teachers say energy drinks affect pupils' concentration in afternoon lessons.</span></label>
+  <label class="evidence off"><input type="checkbox"><span><strong>Post in a parents' forum</strong> <span class="pill">social media post</span> <span class="pill">yours</span></span>
+    <span class="content">My son buys two cans from the machine at the leisure centre every Saturday.</span></label>
+  <div class="cols">
+    <div><h2>Themes</h2><div id="themes"></div></div>
+    <div><h2>In the news</h2><div id="events"></div></div>
+  </div>
+  <h3>A response</h3>
+  <details class="card" open><summary>Sarah Hughes · 14:31:07 · 112 words · <span class="pill">passed</span></summary>
+    <p class="muted small">Drew on: Teachers' survey, May 2026</p>
+    <p class="prose">As a mum of two in Leeds, I see the cans in every vending machine my kids walk past…</p></details>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="results">Results</h2>
+  <div class="card"><h2 style="margin-top:0">The consultation came out <u>against the proposal</u></h2>
+    <p>38.0% of analysed responses are in themes that agree with the question, 55.2% in themes that disagree.</p></div>
+  <div class="card">
+    <div class="row"><h3 class="grow" style="margin:0">Mumsnet</h3><span class="pill">in favour</span></div>
+    <div class="metrics" id="metrics"></div>
+  </div>
+
+  <!-- ------------------------------------------------------------ -->
+  <h2 id="admin">Admin</h2>
+  <div class="card">
+    <div class="row">
+      <div class="grow"><span class="big">18:42 left</span><p class="muted small">play 14:00–14:30 · next run 14:35 · runs every 5 min</p></div>
+      <div class="controls row">
+        <button type="button" class="secondary">End setup now</button><button type="button" class="danger">End play now</button>
+        <button type="button" class="secondary">Skip next run</button><button type="button" class="secondary">Run now</button>
+      </div>
+    </div>
+  </div>
+  <pre class="log">14:30:01 Snapshot: 41 responses (after the screen)
+14:30:02 Finding candidate themes in 41 responses
+14:30:20 Condensing and refining 37 candidate themes
+14:30:41 Done: 9 themes from 41 responses</pre>
+</main>
+<script src="/static/common.js"></script>
+<script>
+$("#crumbs").innerHTML = ["setup", "preparing", "play", "analysing", "results"].map(s => `<p><code>${s}</code>: ${statusCrumbs(s)}</p>`).join("");
+document.querySelectorAll(".crumbs-play").forEach(el => el.innerHTML = statusCrumbs("play"));
+$("#themes").innerHTML = themesHtml([
+  { label: "Easy access near schools", description: "Vending machines near schools let children buy energy drinks without checks.", share: 0.31, history: [0.12, 0.22, 0.31], new: false },
+  { label: "Personal choice over bans", description: "Young people should decide for themselves what they drink.", share: 0.24, history: [null, 0.18, 0.24], new: false, position: "disagree" },
+  { label: "Costs to small operators", description: "Removing products would hurt small vending firms.", share: 0.07, history: [null, null, 0.07], new: true },
+]);
+$("#events").innerHTML = eventsHtml([
+  { day: 4.2, title: "Teenager treated in hospital", text: "A regional newspaper reports a 14-year-old treated for heart palpitations." },
+  { day: 9.6, title: "Energy drink brand sponsors youth e-sport league", text: "A three-year sponsorship of a UK youth league." },
+]);
+$("#metrics").innerHTML = [["goal satisfaction", "0.312", [0.1, 0.25, 0.31]], ["share in themes", "92.0%", [0.8, 0.9, 0.92]], ["evidence-rich responses", "7", [1, 4, 7]]]
+  .map(([l, v, s]) => `<div><span class="big">${v}</span><span class="muted small">${l}</span>${sparkline(s)}</div>`).join("");
+</script>
+</body>
+</html>

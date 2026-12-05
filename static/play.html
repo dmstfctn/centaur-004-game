@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your team</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
+  <div class="row"><h1 class="grow" id="team-name">Your team</h1><span id="crumbs"></span></div>
+  <p class="muted" id="team-line"></p>
+  <p class="msg bad" id="error"></p>
+
+  <div class="stats card" id="stats"></div>
+
+  <!-- Setup: alignment -->
+  <section id="s-alignment" class="hidden">
+    <div class="card">
+      <h2 style="margin-top:0" id="sc-title"></h2>
+      <p class="prose" id="sc-context"></p>
+      <p class="question" id="sc-question"></p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Your group</h2>
+      <p id="team-description"></p>
+      <p>Your group is <strong id="team-stance"></strong> the proposal in the question. That can't change.</p>
+    </div>
+    <h2>Align your group</h2>
+    <p>Add colour and detail to your group. Your members (the agents) are created from it, and it shapes how they write.</p>
+    <ul id="questions"></ul>
+    <form class="card" id="alignment-form" onsubmit="return false">
+      <label for="alignment">Your group, in your words</label>
+      <textarea id="alignment"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="secondary" id="save-alignment">Save draft</button>
+        <button type="button" id="confirm-alignment">Confirm: I'm done</button>
+        <span class="msg" id="alignment-msg"></span>
+      </div>
+      <p class="muted small">Once you confirm, the alignment can't change. Setup ends when everyone has confirmed or the time runs out.</p>
+    </form>
+  </section>
+
+  <!-- Waiting for setup to end, or for agents to be created -->
+  <section id="s-ready" class="hidden">
+    <div class="card"><p id="ready-text"></p></div>
+  </section>
+
+  <!-- Play: goal -->
+  <section id="s-goal" class="hidden">
+    <h2>Choose your goal</h2>
+    <p>The consultation is open and the clock is running. Your goal is the point of view you want the analysis to find among the themes. Pick a suggestion, edit it, or write your own. <strong>Once locked, it can't change.</strong></p>
+    <div id="suggestions"></div>
+    <form class="card" onsubmit="return false">
+      <label for="goal-text">Your goal</label>
+      <textarea id="goal-text" style="min-height:90px"></textarea>
+      <div class="row" style="margin-top:10px"><button type="button" id="lock-goal">Lock this goal</button><span class="msg" id="goal-msg"></span></div>
+    </form>
+  </section>
+
+  <!-- Play: goal locked -->
+  <section id="s-goal-locked" class="hidden">
+    <div class="card"><span class="muted">Your goal:</span> <strong id="goal-locked"></strong>
+      <p class="muted small" id="goal-themes"></p></div>
+  </section>
+
+  <!-- Play: the analysis and the news, once agents are writing -->
+  <section id="s-writing" class="hidden">
+    <div class="cols">
+      <div><h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div></div>
+      <div><h2>In the news</h2><p class="muted small">Your agents know about these when they write.</p><div id="events"></div></div>
+    </div>
+  </section>
+
+  <!-- Briefing and play: evidence and the example submission -->
+  <section id="s-evidence" class="hidden">
+    <h2>Evidence</h2>
+    <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write.</p>
+    <div id="evidence"></div>
+    <details class="card" id="add-evidence">
+      <summary>Add your own evidence</summary>
+      <label for="ev-title">Title or source</label><input type="text" id="ev-title">
+      <label for="ev-content">The evidence</label><textarea id="ev-content" style="min-height:100px"></textarea>
+      <div class="row" style="margin-top:10px"><button type="button" id="ev-add">Add</button><span class="msg" id="ev-msg"></span></div>
+    </details>
+    <h3>Example submission</h3>
+    <p class="muted small">Written by one of your members with the evidence switched on now. It isn't submitted.</p>
+    <div class="card"><p class="prose" id="example"></p></div>
+    <div id="start-box" class="hidden">
+      <div class="row"><button type="button" id="start">Start my agents writing</button><span class="msg" id="start-msg"></span></div>
+      <p class="muted small">Each agent gets a time to write, rising in pace through the game. All of them will have written before play ends.</p>
+    </div>
+  </section>
+
+  <!-- Play: the agents and what they wrote -->
+  <section id="s-agents" class="hidden">
+    <h2>Your agents</h2>
+    <table><thead><tr><th class="num">#</th><th>Member</th><th>Status</th></tr></thead><tbody id="agents"></tbody></table>
+    <h2>Your responses</h2>
+    <div id="submissions"></div>
+  </section>
+
+  <section id="s-out" class="hidden">
+    <div class="card"><p>Play ended before your agents started writing, so your team has no responses in this game.</p></div>
+  </section>
+</main>
+<script src="/static/common.js"></script>
+<script>
+let data = null, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+
+async function load() {
+  try {
+    data = await api("/api/team");
+    syncClock(data.game.clock.now);
+    $("#error").textContent = "";
+  } catch (e) {
+    $("#error").textContent = e.status === 401 ? "Open your team link (from the join page) to play." : e.message;
+    return;
+  }
+  render();
+}
+
+function render() {
+  const d = data, g = d.game, phase = d.phase;
+  document.title = d.team.name;
+  $("#team-name").textContent = d.team.name;
+  $("#crumbs").innerHTML = statusCrumbs(g.status);
+  $("#team-line").textContent = `${d.team.type} · ${stanceText(d.team.stance)}`;
+  if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }
+
+  if (phase !== shownPhase) enterPhase(phase);
+  show("#s-alignment", phase === "alignment");
+  show("#s-ready", phase === "ready");
+  show("#s-goal", phase === "goal");
+  show("#s-goal-locked", !!d.goal);
+  show("#s-evidence", phase === "briefing" || phase === "writing");
+  show("#start-box", phase === "briefing");
+  show("#s-writing", g.status !== "setup" && g.status !== "preparing" && phase !== "goal");
+  show("#s-agents", phase === "writing");
+  show("#s-out", phase === "out");
+
+  if (phase === "ready") {
+    $("#ready-text").textContent = g.status === "setup" ? "Confirmed. Setup ends when every player has confirmed or the time runs out."
+      : "Setup is over. Your group's members are being created and your goals suggested: play starts in a moment.";
+  }
+  if (d.goal) {
+    $("#goal-locked").textContent = d.goal.text;
+    $("#goal-themes").textContent = d.goal.themes.length ? "Themes that would satisfy it: " + d.goal.themes.join("; ") : "";
+  }
+  if (d.evidence) renderEvidence();
+  if (!$("#s-writing").classList.contains("hidden")) renderAnalysis();
+  if (d.agents) renderAgents();
+  stats();
+}
+
+function enterPhase(phase) {
+  shownPhase = phase;
+  const d = data, s = d.game.scenario;
+  if (phase === "alignment") {
+    $("#sc-title").textContent = s.title;
+    $("#sc-context").textContent = s.context;
+    $("#sc-question").textContent = s.question;
+    $("#team-description").textContent = d.team.description;
+    $("#team-stance").textContent = stanceText(d.team.stance);
+    $("#questions").innerHTML = d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join("");
+    $("#alignment").value = d.team.alignment || "";
+  }
+  if (phase === "goal") {
+    $("#suggestions").innerHTML = d.suggestions.map((x, i) => `<label class="choice">
+        <input type="radio" name="suggestion" value="${i}"><span>${esc(x.goal)}</span>
+        <span class="themes muted small">Themes it aims for: ${x.themes.map(esc).join("; ")}</span></label>`).join("");
+  }
+}
+
+function stats() {
+  const d = data, c = d.game.clock, day = gameDay(c);
+  const cells = [[timeLeft(c), "time"]];
+  if (day != null) cells.push([`Day ${Math.floor(day)} of ${c.days}`, "in the consultation"]);
+  if (d.game.next_run_at) cells.push([clock(d.game.next_run_at), `next analysis (every ${d.game.run_interval_minutes} min)`]);
+  if (d.counts) {
+    cells.push([`${d.counts.submitted} / ${d.counts.agents}`, "responses written"]);
+    cells.push([d.counts.set_aside, "set aside by the screen"]);
+    if (d.counts.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
+  }
+  $("#stats").innerHTML = cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join("");
+}
+
+function renderAnalysis() {
+  const a = data.analysis;
+  $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every team. Shares are of all responses analysed.`
+    : "The analysis runs every few minutes once responses come in.";
+  $("#themes").innerHTML = themesHtml(a.themes);
+  $("#events").innerHTML = eventsHtml(data.events);
+}
+
+function renderEvidence() {
+  const d = data;
+  if (!d.evidence_ready) {
+    $("#evidence").innerHTML = '<p class="muted">Preparing your evidence…</p>';
+    $("#example").textContent = "";
+    return;
+  }
+  const open = document.activeElement?.closest?.("#evidence");
+  if (!open) {
+    $("#evidence").innerHTML = d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}">
+        <input type="checkbox" data-ev="${e.id}" ${e.active ? "checked" : ""}>
+        <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
+        <span class="content">${esc(e.content)}</span></label>`).join("");
+  }
+  const key = d.evidence.filter(e => e.active).map(e => e.id).join(",");
+  if (d.example && key === exampleKey) return;
+  if (d.example) { $("#example").textContent = d.example; exampleKey = key; return; }
+  if (key !== exampleKey) {
+    exampleKey = key;
+    $("#example").textContent = "Writing an example…";
+    clearTimeout(exampleTimer);
+    exampleTimer = setTimeout(fetchExample, 1200);  // debounced: switching several pieces asks once
+  }
+}
+
+async function fetchExample() {
+  if (exampleBusy) { exampleTimer = setTimeout(fetchExample, 1000); return; }
+  exampleBusy = true;
+  try {
+    const r = await api("/api/example", { method: "POST" });
+    if (r.evidence_key === exampleKey) $("#example").textContent = r.text;
+  } catch (e) { $("#example").textContent = "Couldn't write an example: " + e.message; }
+  exampleBusy = false;
+}
+
+function renderAgents() {
+  const d = data;
+  const label = a => a.status === "scheduled" ? `writes at ${clockSec(a.write_at)}` : a.status;
+  $("#agents").innerHTML = d.agents.map(a => `<tr><td class="num">${a.number}</td>
+      <td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td><td>${esc(label(a))}</td></tr>`).join("");
+  const titles = Object.fromEntries((d.evidence || []).map(e => [e.id, e.title]));
+  const open = new Set([...document.querySelectorAll("#submissions details[open]")].map(x => x.dataset.id));
+  $("#submissions").innerHTML = d.submissions.length ? d.submissions.map(s => `<details class="card" data-id="${s.id}" ${open.has(String(s.id)) ? "open" : ""}>
+      <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span></summary>
+      ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
+      ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? ["evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
+      <p class="prose">${esc(s.text)}</p></details>`).join("") : '<p class="muted">None yet.</p>';
+}
+
+async function act(fn, msg) {
+  try { $(msg).className = "msg"; $(msg).textContent = ""; await fn(); await load(); }
+  catch (e) { $(msg).className = "msg bad"; $(msg).textContent = e.message; }
+}
+
+$("#save-alignment").addEventListener("click", () => act(async () => {
+  await api("/api/alignment", { method: "POST", body: { text: $("#alignment").value, confirm: false } });
+  $("#alignment-msg").className = "msg ok"; $("#alignment-msg").textContent = "Saved.";
+}, "#alignment-msg"));
+
+$("#confirm-alignment").addEventListener("click", () => {
+  if (!confirm("Confirm your alignment? It can't change after this.")) return;
+  act(() => api("/api/alignment", { method: "POST", body: { text: $("#alignment").value, confirm: true } }), "#alignment-msg");
+});
+
+$("#suggestions").addEventListener("change", ev => {
+  const i = +ev.target.value;
+  $("#goal-text").value = data.suggestions[i].goal;
+});
+
+$("#lock-goal").addEventListener("click", () => {
+  const goal = $("#goal-text").value.trim();
+  if (!goal) { $("#goal-msg").className = "msg bad"; $("#goal-msg").textContent = "Choose or write a goal"; return; }
+  if (!confirm("Lock this goal? It can't change after this.")) return;
+  const picked = document.querySelector("#suggestions input:checked");
+  const choice = picked && data.suggestions[+picked.value].goal.trim() === goal ? +picked.value : null;
+  act(() => api("/api/goal", { method: "POST", body: { goal, choice } }), "#goal-msg");
+});
+
+$("#evidence").addEventListener("change", ev => {
+  const box = ev.target.closest("input[data-ev]");
+  if (!box) return;
+  act(() => api(`/api/evidence/${box.dataset.ev}`, { method: "PATCH", body: { active: box.checked } }), "#ev-msg");
+});
+
+$("#ev-add").addEventListener("click", () => act(async () => {
+  await api("/api/evidence", { method: "POST", body: { title: $("#ev-title").value, content: $("#ev-content").value } });
+  $("#ev-title").value = ""; $("#ev-content").value = "";
+}, "#ev-msg"));
+
+$("#start").addEventListener("click", () => {
+  if (!confirm("Start your agents? You can still change evidence afterwards.")) return;
+  act(() => api("/api/start", { method: "POST" }), "#start-msg");
+});
+
+load();
+setInterval(load, 3000);
+setInterval(() => data && stats(), 1000);
+</script>
+</body>
+</html>
