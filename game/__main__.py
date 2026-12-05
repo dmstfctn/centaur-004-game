@@ -6,7 +6,7 @@ import uvicorn
 
 
 class MaskTokens(logging.Filter):
-    """Team links carry a token in ?t=…; keep it out of the access log."""
+    """Group links carry a token in ?t=…; keep it out of the access log."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):

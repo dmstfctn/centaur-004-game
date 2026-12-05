@@ -27,17 +27,20 @@ CREATE TABLE IF NOT EXISTS games (
     error TEXT                       -- the last background error, for the GM
 );
 
-CREATE TABLE IF NOT EXISTS teams (
+CREATE TABLE IF NOT EXISTS groups (
     id INTEGER PRIMARY KEY,
     game_id INTEGER NOT NULL REFERENCES games(id),
-    number INTEGER NOT NULL,         -- order in the scenario
+    number INTEGER NOT NULL,         -- order in the game: the scenario's groups, then bot groups as they ask
+    key TEXT NOT NULL,               -- unique in the game: the scenario's key, or made from a bot group's name
     name TEXT NOT NULL,
     type TEXT NOT NULL,
     stance TEXT NOT NULL,            -- for, against
     description TEXT NOT NULL,
     token_hash TEXT UNIQUE,
-    bot INTEGER NOT NULL DEFAULT 0,  -- played through the API by an external bot
-    claimed_at REAL,
+    bot INTEGER NOT NULL DEFAULT 0,  -- an external bot's own group, played through the API
+    approval TEXT,                   -- bot groups: pending, approved or declined by the GM; NULL for the scenario's
+    requested_at REAL,               -- bot groups: when the bot asked to join
+    claimed_at REAL,                 -- picked by a player, or a bot group approved: it plays
     alignment TEXT NOT NULL DEFAULT '',
     confirmed_at REAL,               -- the player confirmed their alignment
     suggestions TEXT NOT NULL DEFAULT '[]',  -- [{"goal", "themes", "evidence": [...] or null}]
@@ -48,9 +51,11 @@ CREATE TABLE IF NOT EXISTS teams (
     agents_started_at REAL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS groups_key ON groups (game_id, key);
+
 CREATE TABLE IF NOT EXISTS agents (
     id INTEGER PRIMARY KEY,
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     number INTEGER NOT NULL,
     name TEXT NOT NULL,
     summary TEXT NOT NULL,           -- one line, shown on the roster
@@ -63,7 +68,7 @@ CREATE INDEX IF NOT EXISTS agents_due ON agents(status, write_at);
 
 CREATE TABLE IF NOT EXISTS evidence (
     id INTEGER PRIMARY KEY,
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     source TEXT NOT NULL,            -- generated, player
     type TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -79,12 +84,12 @@ CREATE TABLE IF NOT EXISTS evidence_log (
     at REAL NOT NULL
 );
 
--- Example submissions, one per team per set of active evidence
+-- Example submissions, one per group per set of active evidence
 CREATE TABLE IF NOT EXISTS examples (
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     evidence_key TEXT NOT NULL,      -- sorted active evidence ids
     text TEXT NOT NULL,
-    PRIMARY KEY (team_id, evidence_key)
+    PRIMARY KEY (group_id, evidence_key)
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -94,13 +99,13 @@ CREATE TABLE IF NOT EXISTS events (
     at REAL,                         -- real time, set when play starts
     title TEXT NOT NULL,
     text TEXT NOT NULL,
-    spike_teams TEXT NOT NULL DEFAULT '[]'  -- team numbers whose pace spikes at this event
+    spike_groups TEXT NOT NULL DEFAULT '[]'  -- group numbers whose pace spikes at this event
 );
 
 CREATE TABLE IF NOT EXISTS submissions (
     id INTEGER PRIMARY KEY,
     game_id INTEGER NOT NULL REFERENCES games(id),
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     agent_id INTEGER REFERENCES agents(id),
     text TEXT NOT NULL,
     received_at REAL NOT NULL,
@@ -114,7 +119,7 @@ CREATE TABLE IF NOT EXISTS submissions (
     screen_reason TEXT
 );
 CREATE INDEX IF NOT EXISTS submissions_game ON submissions(game_id, received_at);
-CREATE INDEX IF NOT EXISTS submissions_team ON submissions(team_id);
+CREATE INDEX IF NOT EXISTS submissions_group ON submissions(group_id);
 
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY,
@@ -179,7 +184,7 @@ CREATE INDEX IF NOT EXISTS details_run ON details(run_id);
 
 CREATE TABLE IF NOT EXISTS goal_assessments (
     run_id INTEGER NOT NULL REFERENCES runs(id),
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     theme_id INTEGER NOT NULL REFERENCES themes(id),
     level TEXT NOT NULL,             -- full, partial
     reason TEXT NOT NULL DEFAULT ''
@@ -187,15 +192,15 @@ CREATE TABLE IF NOT EXISTS goal_assessments (
 
 CREATE TABLE IF NOT EXISTS metrics (
     run_id INTEGER NOT NULL REFERENCES runs(id),
-    team_id INTEGER NOT NULL REFERENCES teams(id),
+    group_id INTEGER NOT NULL REFERENCES groups(id),
     goal_satisfaction REAL NOT NULL,
     best_theme REAL NOT NULL,        -- the single best-matching theme's weighted share
-    share_in_themes REAL,            -- of the team's submitted responses; NULL if it submitted none
+    share_in_themes REAL,            -- of the group's submitted responses; NULL if it submitted none
     submitted INTEGER NOT NULL,
     analysed INTEGER NOT NULL,
     in_themes INTEGER NOT NULL,
     evidence_rich INTEGER NOT NULL,
-    PRIMARY KEY (run_id, team_id)
+    PRIMARY KEY (run_id, group_id)
 );
 
 -- Tokens spent, by purpose: agents, generation, screen, embeddings, run

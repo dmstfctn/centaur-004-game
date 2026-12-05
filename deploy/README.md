@@ -21,7 +21,7 @@ On the server:
 | `/var/lib/centaur-consultation/game.db` | the database (and `backup-*` folders) |
 | `/etc/centaur-consultation/env` | domain, OpenAI key, admin password (readable by root and the `game` user only) |
 
-Game settings come from `config.toml` and the scenario files in the repo; change them there and deploy. The GM sets timings, agents per team, the run interval and "all on mini" for each new game on the admin page.
+Game settings come from `config.toml` and the scenario files in the repo; change them there and deploy. The GM sets timings, agents per group, the run interval and "all on mini" for each new game on the admin page.
 
 ## First time
 
@@ -36,7 +36,7 @@ Game settings come from `config.toml` and the scenario files in the repo; change
 
 - [ ] `deploy/check.sh <ip>`: service and Caddy `active`, firewall active, `/health` answers, `OpenAI key: ok`, HTTPS ok.
 - [ ] The version is the one you meant (`check.sh` prints the deployed commit).
-- [ ] Test game on mini, from your machine: `ADMIN_PASSWORD=… uv run python -m game.simulate --url https://<domain> --setup 1 --play 5 --agents 8 --interval 2`. It plays every team with a bot and prints the runs, metrics and spend (a few cents).
+- [ ] Test game on mini, from your machine: `ADMIN_PASSWORD=… uv run python -m game.simulate --url https://<domain> --setup 1 --play 5 --agents 8 --interval 2`. It plays every group (and one bot group) and prints the runs, metrics and spend (a few cents).
 - [ ] Check OpenAI's Limits page for your tier's tokens per minute, and that the account has credit.
 - [ ] Create the real game on `https://<domain>/admin` and send players the join link.
 
@@ -58,4 +58,4 @@ The SSH key and firewall stay in the project for next time. A snapshot costs a l
 
 - New admin password or OpenAI key: `ssh -t root@<ip> "ADMIN_PASSWORD='…' bash /opt/centaur-consultation/app/deploy/setup.sh && systemctl restart centaur-consultation"` (unset values keep their current ones). Or leave the variable out to be asked.
 - Roll back a deploy: `ssh root@<ip> "cd /opt/centaur-consultation && mv app app.bad && mv app.old app && systemctl restart centaur-consultation"`.
-- Team links carry their token in the address, so the game's access log hides `t=` values; Caddy keeps no access log.
+- Group links carry their token in the address, so the game's access log hides `t=` values; Caddy keeps no access log.

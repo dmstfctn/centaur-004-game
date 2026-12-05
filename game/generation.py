@@ -1,8 +1,8 @@
 """What the system writes from the players' inputs (design §5, §8.3, §8.4): personas, suggested goals, evidence,
 and the responses agents write (the example submission is one of these, not submitted).
 
-Agents know their persona, their team and its alignment, the goal, the active evidence, the scenario and the
-world events so far. They never know about the game, the themes, other teams or the analysis.
+Agents know their persona, their group and its alignment, the goal, the active evidence, the scenario and the
+world events so far. They never know about the game, the themes, other groups or the analysis.
 """
 
 import asyncio
@@ -15,13 +15,14 @@ from .llm import AI
 PERSONA_CHUNK = 15  # personas written per call
 
 
-def team_brief(scenario: dict, team: dict) -> str:
-    stance = "in favour of" if team["stance"] == "for" else "against"
-    alignment = team.get("alignment", "").strip()
-    return f"""GROUP: {team['name']} ({team['type']})
-ABOUT THE GROUP: {team['description']}
-THE GROUP'S GENERAL STANCE: {stance} the proposal in the question
-HOW THE GROUP'S ORGANISER DESCRIBES IT: {alignment or "(nothing added)"}"""
+def group_brief(scenario: dict, group: dict) -> str:
+    stance = "in favour of" if group["stance"] == "for" else "against"
+    alignment = group.get("alignment", "").strip()
+    return f"""GROUP: {group['name']} ({group['type']})
+ABOUT THE GROUP: {group['description']}
+THE GROUP'S STARTING STANCE: {stance} the proposal in the question
+HOW THE GROUP'S ORGANISER DESCRIBES IT: {alignment or "(nothing added)"}
+(The stance is where the group starts. The organiser's description shapes how it comes through: where the two pull different ways, follow the organiser's description, even if that softens, splits or shifts the stance.)"""
 
 
 def consultation_brief(scenario: dict) -> str:
@@ -36,9 +37,9 @@ PERSONAS = """You are creating the members of a group who will each respond to a
 
 {consultation}
 
-{team}
+{group}
 
-Create {n} different members of this group, one for each SLOT below. Each slot fixes some traits; keep them. Fill in the rest so the members are believable, specific and varied: different names, ages, backgrounds, places in the UK, jobs or circumstances, and different reasons for caring about the issue. Every member genuinely belongs to this group, as the group is described, and broadly shares its stance and character as the organiser describes it; but they are individuals, not copies. Avoid stereotypes and avoid making them all articulate in the same way. Don't use the names of real, identifiable public figures.
+Create {n} different members of this group, one for each SLOT below. Each slot fixes some traits; keep them. Fill in the rest so the members are believable, specific and varied: different names, ages, backgrounds, places in the UK, jobs or circumstances, and different reasons for caring about the issue. Every member genuinely belongs to this group, as the group is described, and shares its character and its stance as the organiser's description shapes them; but they are individuals, not copies. Avoid stereotypes and avoid making them all articulate in the same way. Don't use the names of real, identifiable public figures.
 
 SLOTS:
 {slots}
@@ -83,16 +84,16 @@ def draw_traits(n: int, settings: dict, rng: random.Random) -> list[dict]:
     return traits
 
 
-async def make_personas(ai: AI, scenario: dict, team: dict, settings: dict, rng: random.Random) -> list[dict]:
+async def make_personas(ai: AI, scenario: dict, group: dict, settings: dict, rng: random.Random) -> list[dict]:
     """One persona per agent: drawn traits plus what the model fills in."""
-    n = settings["agents"]["per_team"]
+    n = settings["agents"]["per_group"]
     traits = draw_traits(n, settings, rng)
 
     async def chunk(start: int) -> list[Persona]:
         part = traits[start: start + PERSONA_CHUNK]
         slots = "\n".join(f"{start + i + 1}. writes in a {t['register']} register; {t['tone']} in tone; "
                           f"{t['evidence_habit']}" for i, t in enumerate(part))
-        prompt = PERSONAS.format(consultation=consultation_brief(scenario), team=team_brief(scenario, team),
+        prompt = PERSONAS.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group),
                                  n=len(part), slots=slots)
         result = await ai.parse("generation", prompt, Personas, temperature=1, purpose="generation")
         return result.members
@@ -102,7 +103,7 @@ async def make_personas(ai: AI, scenario: dict, team: dict, settings: dict, rng:
     for i, t in enumerate(traits):
         m = found.get(i + 1)
         filled = m.model_dump(exclude={"slot"}) if m else {
-            "name": f"Member {i + 1}", "age": 0, "occupation": "", "location": "", "relation": "", "main_point": "", "summary": f"A member of {team['name']}"}
+            "name": f"Member {i + 1}", "age": 0, "occupation": "", "location": "", "relation": "", "main_point": "", "summary": f"A member of {group['name']}"}
         out.append({**t, **filled})
     return out
 
@@ -113,12 +114,12 @@ GOALS = """You are helping the organiser of a group plan what the group wants to
 
 {consultation}
 
-{team}
+{group}
 
 The responses to this consultation will be analysed automatically: an analysis reads every response and produces a list of THEMES, each a point of view with a label and a one-sentence description, and the share of responses that express it.
 
 Suggest {n} different GOALS for this group. A goal says which point of view the group wants to see among the themes the analysis finds. Each goal must:
-- suit the group's stance and character as described
+- suit the group as the organiser describes it, starting from its stance
 - be checkable against a list of themes: it describes a point of view that should appear as a theme, not a vote count, a process or an outcome in the world
 - be about as ambitious and achievable as the others; none should be trivially easy
 - be different from the others: different arguments, not rewordings
@@ -136,9 +137,9 @@ class Goals(BaseModel):
     goals: list[Goal]
 
 
-async def suggest_goals(ai: AI, scenario: dict, team: dict, settings: dict) -> list[dict]:
+async def suggest_goals(ai: AI, scenario: dict, group: dict, settings: dict) -> list[dict]:
     n = settings["goals"]["suggested"]
-    prompt = GOALS.format(consultation=consultation_brief(scenario), team=team_brief(scenario, team), n=n)
+    prompt = GOALS.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group), n=n)
     result = await ai.parse("generation", prompt, Goals, temperature=0.7, purpose="generation")
     return [{"goal": g.goal.strip(), "themes": g.themes} for g in result.goals[:n]]
 
@@ -149,7 +150,7 @@ EVIDENCE = """You are preparing material that members of a group might draw on w
 
 {consultation}
 
-{team}
+{group}
 
 THE GROUP'S GOAL FOR THE CONSULTATION: {goal}
 
@@ -169,11 +170,11 @@ class Pieces(BaseModel):
     pieces: list[Piece]
 
 
-async def make_evidence(ai: AI, scenario: dict, team: dict, goal: str, settings: dict, rng: random.Random) -> list[dict]:
+async def make_evidence(ai: AI, scenario: dict, group: dict, goal: str, settings: dict, rng: random.Random) -> list[dict]:
     n, types = settings["evidence"]["pieces"], list(settings["evidence"]["types"])
     rng.shuffle(types)
     chosen = [types[i % len(types)] for i in range(n)]
-    prompt = EVIDENCE.format(consultation=consultation_brief(scenario), team=team_brief(scenario, team), goal=goal,
+    prompt = EVIDENCE.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group), goal=goal,
                              n=n, types="\n".join(f"{i + 1}. {t}" for i, t in enumerate(chosen)))
     result = await ai.parse("generation", prompt, Pieces, temperature=0.9, purpose="generation")
     return [{"type": p.type.strip().lower(), "title": p.title.strip(), "content": p.content.strip()}
@@ -186,7 +187,7 @@ RESPOND = """You are {name}, {age}: {occupation}, from {location}. {relation}
 The point you most want to make: {main_point}
 
 You belong to this group:
-{team}
+{group}
 
 The group's aim in this consultation: {goal}
 
@@ -214,7 +215,7 @@ class Written(BaseModel):
                                             "quote that is not in the numbered list. Personal experience doesn't count")
 
 
-def respond_prompt(scenario: dict, team: dict, persona: dict, goal: str, evidence: list[dict], events: list[dict],
+def respond_prompt(scenario: dict, group: dict, persona: dict, goal: str, evidence: list[dict], events: list[dict],
                    max_evidence: int) -> str:
     if evidence:
         ev = "EVIDENCE YOU HAVE COME ACROSS (numbered):\n" + "\n".join(
@@ -230,16 +231,16 @@ def respond_prompt(scenario: dict, team: dict, persona: dict, goal: str, evidenc
     return RESPOND.format(name=persona["name"], occupation=persona.get("occupation") or "a member of the group",
                           location=persona.get("location") or "the UK", age=persona.get("age") or "",
                           relation=persona.get("relation", ""), main_point=persona.get("main_point") or "your own view",
-                          team=team_brief(scenario, team), goal=goal,
+                          group=group_brief(scenario, group), goal=goal,
                           consultation=consultation_brief(scenario), events=news, evidence=ev,
                           register=persona["register"], tone=persona["tone"], low=low, high=high,
                           evidence_habit=persona["evidence_habit"], evidence_rule=rule)
 
 
-async def write_response(ai: AI, scenario: dict, team: dict, persona: dict, goal: str, evidence: list[dict],
+async def write_response(ai: AI, scenario: dict, group: dict, persona: dict, goal: str, evidence: list[dict],
                          events: list[dict], settings: dict, purpose: str = "agents") -> dict:
     """{"response", "evidence_ids", "invented"}: evidence_ids are the ids of `evidence` items the agent used."""
-    prompt = respond_prompt(scenario, team, persona, goal, evidence, events, settings["agents"]["max_evidence"])
+    prompt = respond_prompt(scenario, group, persona, goal, evidence, events, settings["agents"]["max_evidence"])
     w = await ai.parse("agents", prompt, Written, temperature=settings["agents"]["temperature"], purpose=purpose)
     used = [evidence[i - 1]["id"] for i in dict.fromkeys(w.evidence_used) if 1 <= i <= len(evidence) and "id" in evidence[i - 1]]
     return {"response": w.response.strip(), "evidence_ids": used, "invented": bool(w.own_evidence)}

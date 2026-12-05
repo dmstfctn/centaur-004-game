@@ -1,4 +1,4 @@
-"""What each side sees (design §9): the player's (or bot's) view of their team, the GM's view of a game, the results,
+"""What each side sees (design §9): the player's (or bot's) view of their group, the GM's view of a game, the results,
 and the export."""
 
 import csv
@@ -59,34 +59,34 @@ def public_themes(game_id: int) -> dict:
             "themes": [{k: t[k] for k in ("label", "description", "share", "history", "new")} for t in themes]}
 
 
-# ---------------------------------------------------------------- a player's view of their team
+# ---------------------------------------------------------------- a player's view of their group
 
-def team_view(team: dict) -> dict:
-    g = G.get_game(team["game_id"])
-    phase = G.phase(g, team)
+def group_view(group: dict) -> dict:
+    g = G.get_game(group["game_id"])
+    phase = G.phase(g, group)
     s = g["settings"]
     out = {
         "game": {"id": g["id"], "status": g["status"], "clock": G.clock(g), "scenario": G.scenario_public(g),
                  "next_run_at": next_run_at(g), "run_interval_minutes": s["runs"]["interval_minutes"]},
-        "team": {k: team[k] for k in ("id", "name", "type", "stance", "description", "alignment", "bot")},
+        "group": {k: group[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment", "bot", "approval")},
         "phase": phase,
         "alignment_questions": G.ALIGNMENT_QUESTIONS,
-        "confirmed": bool(team["confirmed_at"]),
+        "confirmed": bool(group["confirmed_at"]),
         "events": [{k: e[k] for k in ("day", "at", "title", "text")} for e in G.events_so_far(g["id"])],
         "analysis": public_themes(g["id"]),
     }
     if phase == "goal":
-        out["suggestions"] = [{"goal": x["goal"], "themes": x["themes"]} for x in team["suggestions"]]
-    if team["goal_locked_at"]:
-        out["goal"] = {"text": team["goal"], "themes": team["goal_themes"], "locked_at": team["goal_locked_at"]}
-        out["evidence"] = G.evidence_of(team["id"])
+        out["suggestions"] = [{"goal": x["goal"], "themes": x["themes"]} for x in group["suggestions"]]
+    if group["goal_locked_at"]:
+        out["goal"] = {"text": group["goal"], "themes": group["goal_themes"], "locked_at": group["goal_locked_at"]}
+        out["evidence"] = G.evidence_of(group["id"])
         out["evidence_ready"] = bool(out["evidence"])
-        cached = one("SELECT text FROM examples WHERE team_id = ? AND evidence_key = ?", team["id"], G.evidence_key(team["id"]))
+        cached = one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], G.evidence_key(group["id"]))
         out["example"] = cached["text"] if cached else None
-    if phase not in ("open", "alignment", "ready"):
-        agents = all_("SELECT id, number, name, summary, status, write_at FROM agents WHERE team_id = ? ORDER BY number",
-                      team["id"])
-        subs = G.own_submissions(team["id"])
+    if phase not in ("open", "alignment", "ready", "pending", "declined"):
+        agents = all_("SELECT id, number, name, summary, status, write_at FROM agents WHERE group_id = ? ORDER BY number",
+                      group["id"])
+        subs = G.own_submissions(group["id"])
         set_aside = s["filters"]["screen"]["action"] == "exclude"
         out["agents"] = agents
         out["submissions"] = [{**x, "screen": "set aside" if x["screen"] == "set aside" and set_aside else
@@ -112,18 +112,19 @@ def spend(cfg: Config, game_id: int) -> dict:
 
 def latest_metrics(game_id: int) -> list[dict]:
     r = one("SELECT id FROM runs WHERE game_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", game_id)
-    return all_("SELECT m.*, t.name AS team FROM metrics m JOIN teams t ON t.id = m.team_id WHERE m.run_id = ? "
+    return all_("SELECT m.*, t.name AS \"group\" FROM metrics m JOIN groups t ON t.id = m.group_id WHERE m.run_id = ? "
                 "ORDER BY t.number", r["id"]) if r else []
 
 
 def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
     g = G.get_game(game_id)
-    teams = []
-    for t in G.teams_of(game_id):
-        agents = {r["status"]: r["n"] for r in all_("SELECT status, COUNT(*) AS n FROM agents WHERE team_id = ? GROUP BY status", t["id"])}
+    groups = []
+    for t in G.groups_of(game_id):
+        agents = {r["status"]: r["n"] for r in all_("SELECT status, COUNT(*) AS n FROM agents WHERE group_id = ? GROUP BY status", t["id"])}
         subs = one("SELECT COUNT(*) AS n, SUM(flagged = 1) AS flagged, SUM(screened_at IS NULL) AS pending "
-                   "FROM submissions WHERE team_id = ?", t["id"])
-        teams.append({**{k: t[k] for k in ("id", "number", "name", "type", "stance", "bot", "alignment", "goal",
+                   "FROM submissions WHERE group_id = ?", t["id"])
+        groups.append({**{k: t[k] for k in ("id", "number", "key", "name", "type", "stance", "description", "bot",
+                                           "approval", "requested_at", "alignment", "goal",
                                            "goal_themes", "claimed_at", "confirmed_at", "goal_locked_at",
                                            "agents_started_at")},
                       "phase": G.phase(g, t), "agents": agents, "submitted": subs["n"],
@@ -137,7 +138,7 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
     return {
         "game": {**{k: g[k] for k in ("id", "title", "question", "status", "join_code", "created_at", "skip_next", "error")},
                  "clock": G.clock(g), "next_run_at": next_run_at(g), "settings": g["settings"]},
-        "teams": teams,
+        "groups": groups,
         "events": all_("SELECT day, at, title, text FROM events WHERE game_id = ? ORDER BY day", game_id),
         "runs": runs,
         "active_run": active,
@@ -151,15 +152,15 @@ def run_detail(run_id: int) -> dict:
     if not r:
         raise G.GameError(404, "No such run")
     r["log"], r["outcome"] = unjs(r["log"], []), unjs(r["outcome"])
-    names = {t["id"]: t["name"] for t in all_("SELECT id, name FROM teams WHERE game_id = ?", r["game_id"])}
+    names = {t["id"]: t["name"] for t in all_("SELECT id, name FROM groups WHERE game_id = ?", r["game_id"])}
     themes = all_("SELECT id, topic_id, label, description, count, share, previous_id, similarity, position FROM themes "
                   "WHERE run_id = ? ORDER BY count DESC", run_id)
-    assessments = [{**a, "team": names.get(a["team_id"])} for a in all_(
-        "SELECT a.team_id, a.level, a.reason, t.label AS theme FROM goal_assessments a JOIN themes t ON t.id = a.theme_id "
+    assessments = [{**a, "group": names.get(a["group_id"])} for a in all_(
+        "SELECT a.group_id, a.level, a.reason, t.label AS theme FROM goal_assessments a JOIN themes t ON t.id = a.theme_id "
         "WHERE a.run_id = ?", run_id)]
-    metrics = [{**m, "team": names.get(m["team_id"])} for m in all_("SELECT * FROM metrics WHERE run_id = ?", run_id)]
-    filters = all_("SELECT f.filter, f.action, tm.name AS team, COUNT(*) AS hits, SUM(f.set_aside) AS set_aside "
-                   "FROM filter_results f JOIN submissions s ON s.id = f.submission_id JOIN teams tm ON tm.id = s.team_id "
+    metrics = [{**m, "group": names.get(m["group_id"])} for m in all_("SELECT * FROM metrics WHERE run_id = ?", run_id)]
+    filters = all_("SELECT f.filter, f.action, tm.name AS \"group\", COUNT(*) AS hits, SUM(f.set_aside) AS set_aside "
+                   "FROM filter_results f JOIN submissions s ON s.id = f.submission_id JOIN groups tm ON tm.id = s.group_id "
                    "WHERE f.run_id = ? GROUP BY f.filter, tm.name ORDER BY f.filter, tm.name", run_id)
     return {"run": r, "themes": themes, "assessments": assessments, "metrics": metrics, "filters": filters}
 
@@ -172,16 +173,16 @@ def results_view(game_id: int) -> dict:
     runs = done_runs(game_id)
     final = next((r for r in reversed(runs) if r["final"]), None)
     themes, _ = themes_with_history(game_id, final["id"] if final else None)
-    teams = G.teams_of(game_id)
-    series = {t["id"]: {"goal_satisfaction": [], "share_in_themes": [], "evidence_rich": []} for t in teams}
+    groups = G.groups_of(game_id)
+    series = {t["id"]: {"goal_satisfaction": [], "share_in_themes": [], "evidence_rich": []} for t in groups}
     for r in runs:
-        got = {m["team_id"]: m for m in all_("SELECT * FROM metrics WHERE run_id = ?", r["id"])}
-        for t in teams:
+        got = {m["group_id"]: m for m in all_("SELECT * FROM metrics WHERE run_id = ?", r["id"])}
+        for t in groups:
             m = got.get(t["id"])
             for k in series[t["id"]]:
                 series[t["id"]][k].append(m[k] if m else None)
-    final_metrics = {m["team_id"]: m for m in all_("SELECT * FROM metrics WHERE run_id = ?", final["id"])} if final else {}
-    final_assess = all_("SELECT a.team_id, a.level, a.reason, t.label AS theme FROM goal_assessments a "
+    final_metrics = {m["group_id"]: m for m in all_("SELECT * FROM metrics WHERE run_id = ?", final["id"])} if final else {}
+    final_assess = all_("SELECT a.group_id, a.level, a.reason, t.label AS theme FROM goal_assessments a "
                         "JOIN themes t ON t.id = a.theme_id WHERE a.run_id = ?", final["id"]) if final else []
     rich = {d["submission_id"]: d["evidence_rich"] for d in all_("SELECT * FROM details WHERE run_id = ?", final["id"])} if final else {}
     mapped = {}
@@ -193,8 +194,8 @@ def results_view(game_id: int) -> dict:
                                                    final["id"])} if final else set()
     exclude = g["settings"]["filters"]["screen"]["action"] == "exclude"
 
-    out_teams = []
-    for t in teams:
+    out_groups = []
+    for t in groups:
         if not t["claimed_at"]:
             continue
         subs = G.own_submissions(t["id"])
@@ -204,16 +205,16 @@ def results_view(game_id: int) -> dict:
             x["near_duplicate_set_aside"] = x["id"] in collapsed
             if x["screen"] == "set aside" and not exclude:
                 x["screen"] = "flagged"
-        out_teams.append({
-            **{k: t[k] for k in ("id", "name", "type", "stance", "description", "alignment", "goal", "goal_themes", "bot")},
+        out_groups.append({
+            **{k: t[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment", "goal", "goal_themes", "bot")},
             "metrics": final_metrics.get(t["id"]),
             "series": series[t["id"]],
-            "goal_matches": [{k: a[k] for k in ("theme", "level", "reason")} for a in final_assess if a["team_id"] == t["id"]],
+            "goal_matches": [{k: a[k] for k in ("theme", "level", "reason")} for a in final_assess if a["group_id"] == t["id"]],
             "evidence": G.evidence_of(t["id"]),
-            "agents": all_("SELECT number, name, summary, status, persona FROM agents WHERE team_id = ? ORDER BY number", t["id"]),
+            "agents": all_("SELECT number, name, summary, status, persona FROM agents WHERE group_id = ? ORDER BY number", t["id"]),
             "submissions": subs,
         })
-    for t in out_teams:
+    for t in out_groups:
         for a in t["agents"]:
             a["persona"] = unjs(a["persona"])
     return {
@@ -222,18 +223,18 @@ def results_view(game_id: int) -> dict:
                                 "outcome": unjs(final["outcome"])},
         "runs": [{"number": r["number"], "final": bool(r["final"]), "finished_at": r["finished_at"]} for r in runs],
         "themes": [{k: t[k] for k in ("label", "description", "count", "share", "position", "history", "new")} for t in themes],
-        "teams": out_teams,
+        "groups": out_groups,
         "events": [{k: e[k] for k in ("day", "title", "text")} for e in G.events_so_far(g["id"], time.time())],
     }
 
 
 EXPORT_TABLES = {
-    "teams": "SELECT * FROM teams WHERE game_id = ?",
-    "agents": "SELECT a.* FROM agents a JOIN teams t ON t.id = a.team_id WHERE t.game_id = ?",
-    "evidence": "SELECT e.* FROM evidence e JOIN teams t ON t.id = e.team_id WHERE t.game_id = ?",
-    "evidence_log": "SELECT l.* FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id JOIN teams t ON t.id = e.team_id WHERE t.game_id = ?",
+    "groups": "SELECT * FROM groups WHERE game_id = ?",
+    "agents": "SELECT a.* FROM agents a JOIN groups t ON t.id = a.group_id WHERE t.game_id = ?",
+    "evidence": "SELECT e.* FROM evidence e JOIN groups t ON t.id = e.group_id WHERE t.game_id = ?",
+    "evidence_log": "SELECT l.* FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id JOIN groups t ON t.id = e.group_id WHERE t.game_id = ?",
     "events": "SELECT * FROM events WHERE game_id = ?",
-    "submissions": "SELECT id, game_id, team_id, agent_id, text, received_at, words, evidence_used, invented, screened_at, "
+    "submissions": "SELECT id, game_id, group_id, agent_id, text, received_at, words, evidence_used, invented, screened_at, "
                    "screen_model, flagged, screen_reason FROM submissions WHERE game_id = ?",
     "runs": "SELECT * FROM runs WHERE game_id = ?",
     "filter_results": "SELECT f.* FROM filter_results f JOIN runs r ON r.id = f.run_id WHERE r.game_id = ?",

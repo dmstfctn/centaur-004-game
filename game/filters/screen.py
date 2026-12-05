@@ -1,7 +1,7 @@
 """The screen (design §10.2): an LLM checks each response for junk shortly after it arrives.
 
 Responses are screened in small batches, each shuffled together with a random sample of other responses for
-context. The model sees text only: never the team, the agent or the arrival time. It removes junk, not opinions:
+context. The model sees text only: never the group, the agent or the arrival time. It removes junk, not opinions:
 duplicates are the near-duplicate filter's job.
 """
 

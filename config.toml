@@ -16,28 +16,32 @@ play_minutes = 30.0
 write_margin_seconds = 45
 
 [game.agents]
-# One response per agent, so this is also each team's total
-per_team = 30
-# Safety limits per team
-team_cap = 100
+# One response per agent, so this is also each group's total
+per_group = 30
+# Safety limits per group
+group_cap = 100
 rate_per_second = 1.0
 # The agents' writing temperature: higher varies the writing more
 temperature = 1.0
 # Most evidence pieces one agent may use
 max_evidence = 2
 
-# The pace curve (design §8.5): each team's writing times follow a density that rises from `start` to `end`
-# across play, plus random spikes per team and spikes from world events
+# The pace curve (design §8.5): each group's writing times follow a density that rises from `start` to `end`
+# across play, plus random spikes per group and spikes from world events
+[game.bots]
+# External bots bring their own groups (the GM approves each); at most this many may ask per game
+max_groups = 6
+
 [game.pace]
 start = 0.2
 end = 1.0
-spikes_per_team = 2
+spikes_per_group = 2
 spike_height = 2.0
 spike_minutes = 1.5
 event_spike_height = 2.5
 
 # Personas (design §5.1). The system draws each agent's register, length, tone and evidence habit
-# from these lists (evenly, so repeating a value weights it); an LLM then fills in the rest from the team
+# from these lists (evenly, so repeating a value weights it); an LLM then fills in the rest from the group
 # and the player's alignment text.
 [game.personas]
 register = ["formal", "plain", "plain", "informal"]
@@ -61,7 +65,7 @@ interval_minutes = 5.0
 # Interim runs analyse a random sample of at most this many; 0 = off (analyse everything)
 interim_sample_cap = 0
 
-# Filter actions: "exclude", "collapse", "flag" or "off". Filters never see teams, agents or arrival times.
+# Filter actions: "exclude", "collapse", "flag" or "off". Filters never see groups, agents or arrival times.
 # The screen runs as responses arrive; near-duplicates at each run.
 [game.filters.screen]
 action = "exclude"

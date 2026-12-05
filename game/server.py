@@ -1,4 +1,4 @@
-"""Web server: pages, the team API (players and bots alike, design §13), the results, and the GM's admin API."""
+"""Web server: pages, the group API (players and bots alike, design §13), the results, and the GM's admin API."""
 
 import asyncio
 import logging
@@ -20,7 +20,7 @@ from .scenarios import list_scenarios
 
 log = logging.getLogger("game")
 STATIC = ROOT / "static"
-TEAM_COOKIE, ADMIN_COOKIE = "team", "admin"
+GROUP_COOKIE, ADMIN_COOKIE = "group", "admin"
 
 cfg = load_config()
 open_db(cfg.database)
@@ -40,7 +40,7 @@ app = FastAPI(title="Centaur Consultation", docs_url=None, redoc_url=None, lifes
 @app.middleware("http")
 async def headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers["Referrer-Policy"] = "no-referrer"  # team links carry a token; don't leak it to other sites
+    response.headers["Referrer-Policy"] = "no-referrer"  # group links carry a token; don't leak it to other sites
     # Pages and scripts are small: revalidate every time, so nobody plays on a stale page after a deploy
     response.headers.setdefault("Cache-Control", "no-cache")
     return response
@@ -65,12 +65,12 @@ def base_url(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
-def team_link(request: Request, token: str) -> str:
+def group_link(request: Request, token: str) -> str:
     return f"{base_url(request)}/play?t={token}"
 
 
-def set_team_cookie(response: Response, request: Request, token: str) -> None:
-    response.set_cookie(TEAM_COOKIE, token, max_age=2 * 86400, httponly=True, samesite="lax", secure=secure(request))
+def set_group_cookie(response: Response, request: Request, token: str) -> None:
+    response.set_cookie(GROUP_COOKIE, token, max_age=2 * 86400, httponly=True, samesite="lax", secure=secure(request))
 
 
 async def body(request: Request) -> dict:
@@ -112,8 +112,8 @@ def play_page(request: Request, t: str | None = None):
     if t:
         # Swap the token in the link for a cookie, and take it out of the address bar
         response = RedirectResponse("/play", status_code=303)
-        if G.team_by_token(t):
-            set_team_cookie(response, request, t)
+        if G.group_by_token(t):
+            set_group_cookie(response, request, t)
         return response
     return FileResponse(STATIC / "play.html")
 
@@ -125,7 +125,7 @@ def results_page(game_id: int):
 
 @app.get("/bots")
 def bots_page(request: Request, game: int | None = None):
-    """Instructions for bots playing a team, as Markdown: public, with no secrets."""
+    """Instructions for bots playing a group, as Markdown: public, with no secrets."""
     g = G.get_game(game) if game else None
     return Response(bot_instructions(base_url(request), g), media_type="text/plain; charset=utf-8")
 
@@ -160,90 +160,100 @@ def lobby(code: str):
 async def join(code: str, request: Request):
     data = await body(request)
     g = G.game_by_code(code)
-    if not isinstance(data.get("team_id"), int):
-        raise GameError(422, "Choose a team (team_id)")
-    token = G.claim_team(g["id"], data["team_id"])
-    link = team_link(request, token)
+    if not isinstance(data.get("group_id"), int):
+        raise GameError(422, "Choose a group (group_id)")
+    token = G.claim_group(g["id"], data["group_id"])
+    link = group_link(request, token)
     response = JSONResponse({"link": link})
-    set_team_cookie(response, request, token)
+    set_group_cookie(response, request, token)
     return response
 
 
-# ---------------------------------------------------------------- the team API: players and bots
+@app.post("/api/join/{code}/bot", status_code=201)
+async def join_bot(code: str, request: Request):
+    """An external bot asks to join with its own group. It gets the group's key and its token now; the token plays
+    once the GM approves (GET /api/group shows the phase: pending, then alignment, or declined)."""
+    data = await body(request)
+    group, token = G.request_bot_group(G.game_by_code(code), data)
+    return {"key": group["key"], "token": token, "phase": "pending",
+            "instructions": f"{base_url(request)}/bots?game={group['game_id']}"}
 
-def team_token(request: Request) -> str | None:
+
+# ---------------------------------------------------------------- the group API: players and bots
+
+def group_token(request: Request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
         return auth[7:].strip()
-    return request.cookies.get(TEAM_COOKIE)
+    return request.cookies.get(GROUP_COOKIE)
 
 
-def the_team(request: Request) -> dict:
-    team = G.team_by_token(team_token(request))
-    if not team:
-        raise GameError(401, "Unknown or revoked team token")
-    return team
+def the_group(request: Request) -> dict:
+    group = G.group_by_token(group_token(request))
+    if not group:
+        raise GameError(401, "Unknown or revoked group token")
+    return group
 
 
-@app.get("/api/team")
-def team_info(team: dict = Depends(the_team)):
-    return V.team_view(team)
+@app.get("/api/group")
+def group_info(group: dict = Depends(the_group)):
+    return V.group_view(group)
 
 
 @app.post("/api/alignment")
-async def alignment(request: Request, team: dict = Depends(the_team)):
+async def alignment(request: Request, group: dict = Depends(the_group)):
     data = await body(request)
-    G.set_alignment(team, text_field(data, "text", required=False), bool(data.get("confirm", False)))
+    G.set_alignment(group, text_field(data, "text", required=False), bool(data.get("confirm", False)))
     return {"ok": True}
 
 
 @app.post("/api/goal")
-async def goal(request: Request, team: dict = Depends(the_team)):
+async def goal(request: Request, group: dict = Depends(the_group)):
     data = await body(request)
     choice = data.get("choice")
     if choice is not None and not isinstance(choice, int):
         raise GameError(422, "choice must be the number of a suggestion (0, 1, 2) or left out")
-    G.lock_goal(team, text_field(data, "goal"), choice)
+    G.lock_goal(group, text_field(data, "goal"), choice)
     return {"ok": True}
 
 
 @app.post("/api/evidence", status_code=201)
-async def add_evidence(request: Request, team: dict = Depends(the_team)):
+async def add_evidence(request: Request, group: dict = Depends(the_group)):
     data = await body(request)
-    return {"id": G.player_evidence(team, text_field(data, "title", required=False), text_field(data, "content"))}
+    return {"id": G.player_evidence(group, text_field(data, "title", required=False), text_field(data, "content"))}
 
 
 @app.patch("/api/evidence/{evidence_id}")
-async def toggle_evidence(evidence_id: int, request: Request, team: dict = Depends(the_team)):
+async def toggle_evidence(evidence_id: int, request: Request, group: dict = Depends(the_group)):
     data = await body(request)
     if not isinstance(data.get("active"), bool):
         raise GameError(422, "active must be true or false")
-    G.set_evidence_active(team, evidence_id, data["active"])
+    G.set_evidence_active(group, evidence_id, data["active"])
     return {"ok": True}
 
 
 @app.delete("/api/evidence/{evidence_id}")
-def remove_evidence(evidence_id: int, team: dict = Depends(the_team)):
+def remove_evidence(evidence_id: int, group: dict = Depends(the_group)):
     """Removing a piece turns it off; it can be turned back on."""
-    G.set_evidence_active(team, evidence_id, False)
+    G.set_evidence_active(group, evidence_id, False)
     return {"ok": True}
 
 
 @app.post("/api/example")
-async def example(team: dict = Depends(the_team)):
-    if not team["goal_locked_at"]:
+async def example(group: dict = Depends(the_group)):
+    if not group["goal_locked_at"]:
         raise GameError(409, "Choose a goal first")
-    return {"text": await engine.example(G.get_team(team["id"])), "evidence_key": G.evidence_key(team["id"])}
+    return {"text": await engine.example(G.get_group(group["id"])), "evidence_key": G.evidence_key(group["id"])}
 
 
 @app.post("/api/start")
-def start(team: dict = Depends(the_team)):
-    return {"agents": G.start_agents(team)}
+def start(group: dict = Depends(the_group)):
+    return {"agents": G.start_agents(group)}
 
 
 @app.get("/api/themes")
-def themes(team: dict = Depends(the_team)):
-    return V.public_themes(team["game_id"])
+def themes(group: dict = Depends(the_group)):
+    return V.public_themes(group["game_id"])
 
 
 # ---------------------------------------------------------------- results and export
@@ -323,7 +333,7 @@ async def admin_create_game(request: Request):
     d = await body(request)
     overrides: dict = {}
     for key, (table, name) in {"setup_minutes": ("timing", "setup_minutes"), "play_minutes": ("timing", "play_minutes"),
-                               "agents_per_team": ("agents", "per_team"), "run_interval": ("runs", "interval_minutes")}.items():
+                               "agents_per_group": ("agents", "per_group"), "run_interval": ("runs", "interval_minutes")}.items():
         if d.get(key) not in (None, ""):
             v = d[key]
             if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
@@ -354,18 +364,23 @@ def admin_action(game_id: int, action: str):
     return {"ok": True, "status": G.get_game(g["id"])["status"]}
 
 
-@app.post("/api/admin/teams/{team_id}/bot", dependencies=[Depends(admin)])
-def admin_bot(team_id: int, request: Request):
-    """Claim a team for an external bot; returns its token, shown once."""
-    team = G.get_team(team_id)
-    token = G.claim_team(team["game_id"], team_id, bot=True)
-    return {"token": token, "link": team_link(request, token), "instructions": f"{base_url(request)}/bots?game={team['game_id']}"}
+@app.post("/api/admin/groups/{group_id}/approve", dependencies=[Depends(admin)])
+def admin_approve(group_id: int):
+    """Let a bot's group into the game."""
+    G.decide_bot_group(group_id, True)
+    return {"ok": True}
 
 
-@app.post("/api/admin/teams/{team_id}/token", dependencies=[Depends(admin)])
-def admin_reissue(team_id: int, request: Request):
-    token = G.reissue_token(team_id)
-    return {"token": token, "link": team_link(request, token)}
+@app.post("/api/admin/groups/{group_id}/decline", dependencies=[Depends(admin)])
+def admin_decline(group_id: int):
+    G.decide_bot_group(group_id, False)
+    return {"ok": True}
+
+
+@app.post("/api/admin/groups/{group_id}/token", dependencies=[Depends(admin)])
+def admin_reissue(group_id: int, request: Request):
+    token = G.reissue_token(group_id)
+    return {"token": token, "link": group_link(request, token)}
 
 
 @app.get("/api/admin/runs/{run_id}", dependencies=[Depends(admin)])

@@ -37,7 +37,7 @@ textarea { min-height: 160px; resize: vertical; }
 .msg { margin: 8px 0; min-height: 1.4em; }
 .msg.bad:not(:empty)::before { content: "Error: "; }
 
-/* Choices: suggested goals, teams to pick */
+/* Choices: suggested goals, groups to pick */
 .choice { display: grid; grid-template-columns: 24px 1fr; gap: 4px 8px; padding: 10px 0; border-bottom: var(--line); }
 .choice > input { margin-top: 4px; }
 .choice .themes { grid-column: 2; }
@@ -68,7 +68,7 @@ tr.selected { outline: 2px solid #000; }
 .events { list-style: none; padding: 0; margin: 0; }
 .events li { padding: 6px 0; border-bottom: var(--line); }
 
-/* Results: one card per team, small charts of each metric across runs */
+/* Results: one card per group, small charts of each metric across runs */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 20px; }
 .metrics div span { display: block; }
 

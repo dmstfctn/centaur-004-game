@@ -27,7 +27,7 @@ def time_of_day(day: float, play_start: float, play_end: float, days: float) -> 
 def write_times(n: int, start: float, end: float, play_start: float, play_end: float, pace: dict,
                 event_spikes: list[float], rate: float, rng: random.Random) -> list[float]:
     """n writing times between start and end, following the pace curve: a density rising from pace.start to pace.end
-    across play, with pace.spikes_per_team random spikes and a spike at each of event_spikes. At most `rate` a
+    across play, with pace.spikes_per_group random spikes and a spike at each of event_spikes. At most `rate` a
     second. A late start squeezes everyone into the time left."""
     gap = 1 / rate if rate > 0 else 0
     if n <= 0:
@@ -39,7 +39,7 @@ def write_times(n: int, start: float, end: float, play_start: float, play_end: f
     p = (t - play_start) / max(play_end - play_start, 1)
     density = pace["start"] + (pace["end"] - pace["start"]) * np.clip(p, 0, 1)
     width = pace["spike_minutes"] * 60
-    spikes = [(rng.uniform(play_start, play_end), pace["spike_height"]) for _ in range(pace["spikes_per_team"])]
+    spikes = [(rng.uniform(play_start, play_end), pace["spike_height"]) for _ in range(pace["spikes_per_group"])]
     spikes += [(c, pace["event_spike_height"]) for c in event_spikes]
     for centre, height in spikes:
         density = density + height * np.exp(-0.5 * ((t - centre) / width) ** 2)

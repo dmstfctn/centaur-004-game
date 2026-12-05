@@ -17,10 +17,10 @@ from .pipeline import detect_detail, find_themes, map_responses, theme_text
 
 
 async def run_analysis(
-    snapshot: pd.DataFrame,  # submission_id, team_id, text, received_at: what the screen let through
+    snapshot: pd.DataFrame,  # submission_id, group_id, text, received_at: what the screen let through
     emb: np.ndarray,  # row-aligned unit-length embeddings
-    submitted: dict,  # team_id → responses the team submitted before the cutoff, screened out included
-    goals: list[dict],  # [{"team_id", "goal"}]
+    submitted: dict,  # group_id → responses the group submitted before the cutoff, screened out included
+    goals: list[dict],  # [{"group_id", "goal"}]
     question: str,
     settings: dict,
     ai,
@@ -49,7 +49,7 @@ async def run_analysis(
     kept = snapshot[~snapshot["submission_id"].isin(set_aside)]
     out.update(filter_rows=filter_rows, analysed=len(kept), set_aside=len(set_aside))
 
-    # Shuffled so no team's responses share a batch because of arrival order
+    # Shuffled so no group's responses share a batch because of arrival order
     responses = kept.rename(columns={"submission_id": "response_id", "text": "response"}).sample(frac=1)
     themes, mapping, rich = [], {}, {}
     if len(responses):
@@ -77,15 +77,15 @@ async def run_analysis(
     if goals and themes:
         say(f"Assessing {len(goals)} goals against {len(themes)} themes")
     assessments = await assess_goals(themes, goals, question, ai)
-    scores = goal_scores(themes, assessments, [g["team_id"] for g in goals], settings["scoring"]["partial_credit"])
+    scores = goal_scores(themes, assessments, [g["group_id"] for g in goals], settings["scoring"]["partial_credit"])
 
-    team_of = dict(zip(kept["submission_id"], kept["team_id"]))
+    group_of = dict(zip(kept["submission_id"], kept["group_id"]))
     metrics = {}
-    for team_id, n_submitted in submitted.items():
-        mine = [sid for sid, tid in team_of.items() if tid == team_id]
+    for group_id, n_submitted in submitted.items():
+        mine = [sid for sid, tid in group_of.items() if tid == group_id]
         in_themes = sum(bool(mapping.get(sid)) for sid in mine)
-        metrics[team_id] = {
-            **scores.get(team_id, {"goal_satisfaction": 0.0, "best_theme": 0.0}),
+        metrics[group_id] = {
+            **scores.get(group_id, {"goal_satisfaction": 0.0, "best_theme": 0.0}),
             "submitted": n_submitted, "analysed": len(mine), "in_themes": in_themes,
             "share_in_themes": round(in_themes / n_submitted, 4) if n_submitted else None,
             "evidence_rich": sum(bool(rich.get(sid)) for sid in mine),

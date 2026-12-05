@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your team</title>
+<title>Your group</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <main>
   <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
-  <div class="row"><h1 class="grow" id="team-name">Your team</h1><span id="crumbs"></span></div>
-  <p class="muted" id="team-line"></p>
+  <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs"></span></div>
+  <p class="muted" id="group-line"></p>
   <p class="msg bad" id="error"></p>
 
   <div class="stats card" id="stats"></div>
@@ -24,8 +24,8 @@
     </div>
     <div class="card">
       <h2 style="margin-top:0">Your group</h2>
-      <p id="team-description"></p>
-      <p>Your group is <strong id="team-stance"></strong> the proposal in the question. That can't change.</p>
+      <p id="group-description"></p>
+      <p>Your group starts out <strong id="group-stance"></strong> the proposal in the question. You can't change that directly, but your alignment shapes how it comes through, and can even shift it.</p>
     </div>
     <h2>Align your group</h2>
     <p>Add colour and detail to your group. Your members (the agents) are created from it, and it shapes how they write.</p>
@@ -102,7 +102,7 @@
   </section>
 
   <section id="s-out" class="hidden">
-    <div class="card"><p>Play ended before your agents started writing, so your team has no responses in this game.</p></div>
+    <div class="card"><p>Play ended before your agents started writing, so your group has no responses in this game.</p></div>
   </section>
 </main>
 <script src="/static/idiomorph.js"></script>
@@ -114,12 +114,12 @@ const show = (id, on) => $(id).classList.toggle("hidden", !on);
 async function load() {
   const edits = evidenceEdits;
   try {
-    data = await api("/api/team");
+    data = await api("/api/group");
     data.stale_evidence = edits !== evidenceEdits;  // asked for before a toggle was saved: don't undo it on screen
     syncClock(data.game.clock.now);
     $("#error").textContent = "";
   } catch (e) {
-    $("#error").textContent = e.status === 401 ? "Open your team link (from the join page) to play." : e.message;
+    $("#error").textContent = e.status === 401 ? "Open your group link (from the join page) to play." : e.message;
     return;
   }
   render();
@@ -127,10 +127,10 @@ async function load() {
 
 function render() {
   const d = data, g = d.game, phase = d.phase;
-  document.title = d.team.name;
-  $("#team-name").textContent = d.team.name;
+  document.title = d.group.name;
+  $("#group-name").textContent = d.group.name;
   setHtml("#crumbs", statusCrumbs(g.status));
-  $("#team-line").textContent = `${d.team.type} · ${stanceText(d.team.stance)}`;
+  $("#group-line").textContent = `${d.group.type} · ${stanceText(d.group.stance)}`;
   if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }
 
   if (phase !== shownPhase) enterPhase(phase);
@@ -165,10 +165,10 @@ function enterPhase(phase) {
     $("#sc-title").textContent = s.title;
     $("#sc-context").textContent = s.context;
     $("#sc-question").textContent = s.question;
-    $("#team-description").textContent = d.team.description;
-    $("#team-stance").textContent = stanceText(d.team.stance);
+    $("#group-description").textContent = d.group.description;
+    $("#group-stance").textContent = stanceText(d.group.stance);
     setHtml("#questions", d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join(""));
-    $("#alignment").value = d.team.alignment || "";
+    $("#alignment").value = d.group.alignment || "";
   }
   if (phase === "goal") {
     setHtml("#suggestions", d.suggestions.map((x, i) => `<label class="choice">
@@ -192,7 +192,7 @@ function stats() {
 
 function renderAnalysis() {
   const a = data.analysis;
-  $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every team. Shares are of all responses analysed.`
+  $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
   setHtml("#themes", themesHtml(a.themes));
   setHtml("#events", eventsHtml(data.events));

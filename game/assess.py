@@ -1,4 +1,4 @@
-"""Scoring (design §11): goal assessment by an LLM judge blind to teams, the two metrics, and the final run's
+"""Scoring (design §11): goal assessment by an LLM judge blind to groups, the two metrics, and the final run's
 for-or-against outcome."""
 
 import random
@@ -49,8 +49,8 @@ def theme_listing(themes: list[dict]) -> str:
 
 
 async def assess_goals(themes: list[dict], goals: list[dict], question: str, ai) -> list[dict]:
-    """goals: [{"team_id", "goal"}]. Returns [{"team_id", "topic_id", "level", "reason"}].
-    Goals are labelled in a random order with no team names; identical goals are judged once."""
+    """goals: [{"group_id", "goal"}]. Returns [{"group_id", "topic_id", "level", "reason"}].
+    Goals are labelled in a random order with no group names; identical goals are judged once."""
     if not themes or not goals:
         return []
     texts = list({g["goal"].strip() for g in goals})
@@ -72,19 +72,19 @@ async def assess_goals(themes: list[dict], goals: list[dict], question: str, ai)
             # One verdict per theme; if the judge lists a theme twice, the better level stands
             if tid in ids and (tid not in by_text.setdefault(text, {}) or m.level == "full"):
                 by_text[text][tid] = m
-    return [{"team_id": g["team_id"], "topic_id": tid, "level": m.level, "reason": m.reason}
+    return [{"group_id": g["group_id"], "topic_id": tid, "level": m.level, "reason": m.reason}
             for g in goals for tid, m in by_text.get(g["goal"].strip(), {}).items()]
 
 
-def goal_scores(themes: list[dict], assessments: list[dict], team_ids: list, partial_credit: float) -> dict:
-    """{team_id: {"goal_satisfaction": Σ weighted share of satisfying themes, "best_theme": the best single one}}."""
+def goal_scores(themes: list[dict], assessments: list[dict], group_ids: list, partial_credit: float) -> dict:
+    """{group_id: {"goal_satisfaction": Σ weighted share of satisfying themes, "best_theme": the best single one}}."""
     share = {t["topic_id"]: t["share"] for t in themes}
     weight = {"full": 1.0, "partial": partial_credit}
-    out = {tid: {"goal_satisfaction": 0.0, "best_theme": 0.0} for tid in team_ids}
+    out = {tid: {"goal_satisfaction": 0.0, "best_theme": 0.0} for tid in group_ids}
     for a in assessments:
         s = share[a["topic_id"]] * weight[a["level"]]
-        out[a["team_id"]]["goal_satisfaction"] += s
-        out[a["team_id"]]["best_theme"] = max(out[a["team_id"]]["best_theme"], s)
+        out[a["group_id"]]["goal_satisfaction"] += s
+        out[a["group_id"]]["best_theme"] = max(out[a["group_id"]]["best_theme"], s)
     return {k: {m: round(v, 4) for m, v in d.items()} for k, d in out.items()}
 
 

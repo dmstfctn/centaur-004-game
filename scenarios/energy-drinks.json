@@ -4,7 +4,7 @@
   "question": "Do you agree or disagree that the sale of high-caffeine energy drinks should be banned from all vending machines?",
   "source": "https://www.gov.uk/government/consultations/banning-the-sale-of-high-caffeine-energy-drinks-to-children/",
   "consultation_days": 30,
-  "teams": [
+  "groups": [
     {
       "key": "mumsnet",
       "name": "Mumsnet",
@@ -17,7 +17,7 @@
       "name": "Young e-sport gamers",
       "type": "individuals with personal views",
       "stance": "against",
-      "description": "Young people who play competitive video games, some at school age and some in their late teens and twenties. They meet online, follow e-sport teams and streamers, and many drink energy drinks during long sessions. Some play in amateur or semi-professional leagues."
+      "description": "Young people who play competitive video games, some at school age and some in their late teens and twenties. They meet online, follow e-sport groups and streamers, and many drink energy drinks during long sessions. Some play in amateur or semi-professional leagues."
     },
     {
       "key": "vendors",

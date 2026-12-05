@@ -13,9 +13,9 @@ def list_scenarios() -> list[dict]:
     for path in sorted(DIR.glob("*.json")):
         try:
             s = json.loads(path.read_text(encoding="utf-8"))
-            out.append({"id": path.stem, "title": s.get("title", path.stem), "teams": len(s.get("teams", []))})
+            out.append({"id": path.stem, "title": s.get("title", path.stem), "groups": len(s.get("groups", []))})
         except ValueError as e:
-            out.append({"id": path.stem, "title": f"{path.stem} (unreadable: {e})", "teams": 0})
+            out.append({"id": path.stem, "title": f"{path.stem} (unreadable: {e})", "groups": 0})
     return out
 
 
@@ -29,21 +29,21 @@ def load_scenario(cfg: Config, scenario_id: str) -> dict:
 
 
 def check_scenario(cfg: Config, s: dict) -> None:
-    """Raise ValueError if a scenario is missing something or refers to a team it doesn't have."""
-    for k in ("title", "context", "question", "teams"):
+    """Raise ValueError if a scenario is missing something or refers to a group it doesn't have."""
+    for k in ("title", "context", "question", "groups"):
         if not s.get(k):
             raise ValueError(f"The scenario needs a {k}")
     if not isinstance(s.get("consultation_days", 30), (int, float)) or s.get("consultation_days", 30) <= 0:
         raise ValueError("consultation_days must be a positive number")
     keys = set()
-    for t in s["teams"]:
+    for t in s["groups"]:
         for k in ("key", "name", "type", "stance", "description"):
             if not t.get(k):
-                raise ValueError(f"Every team needs a {k}")
+                raise ValueError(f"Every group needs a {k}")
         if t["stance"] not in STANCES:
-            raise ValueError(f"Team {t['name']}: stance must be one of {', '.join(STANCES)}")
+            raise ValueError(f"Group {t['name']}: stance must be one of {', '.join(STANCES)}")
         if t["key"] in keys:
-            raise ValueError(f"Two teams have the key {t['key']}")
+            raise ValueError(f"Two groups have the key {t['key']}")
         keys.add(t["key"])
     days = s.get("consultation_days", 30)
     for e in s.get("events", []):
@@ -54,5 +54,5 @@ def check_scenario(cfg: Config, s: dict) -> None:
                 or not 0 <= window[0] <= window[1] <= days):
             raise ValueError(f"Event {e['title']}: give a day, or days [first, last], within the consultation")
         if unknown := set(e.get("spikes", [])) - keys:
-            raise ValueError(f"Event {e['title']}: no team called {', '.join(unknown)}")
+            raise ValueError(f"Event {e['title']}: no group called {', '.join(unknown)}")
     check_settings(s.get("overrides", {}), cfg.defaults)

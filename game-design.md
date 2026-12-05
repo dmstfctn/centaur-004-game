@@ -153,6 +153,8 @@ A group can be played by an external bot through the API instead of a person (§
 
 External bots cannot play as preset groups, but must bring their own group definition with name, type, stance and description. The GM needs to confirm their participation and the system assigns a unique key to them on joining.
 
+During setup, a bot asks to join with the game's join code and its group definition. It gets back its group's key (unique in the game, made from the group's name) and an access token straight away. The group is pending until the GM approves or declines it on the admin page; until then the token can only read the group's state. Requests the GM hasn't decided by the end of setup are declined. Setup doesn't end early by itself while a request is waiting. A game takes a configurable number of bot groups (default 6).
+
 ## 6. Core loop
 
 - **Moment to moment** (seconds): the player watches agent activity and the responses written, and sees how many of their responses the screening filter set aside. They analyse and monitor. They can add or remove evidence at any point.
@@ -375,6 +377,7 @@ Every number that may change after playtests. These are settings in `config.toml
 - **Storage:** SQLite, one file per deployment.
 - **Pages:** plain HTML and JavaScript, no build step: admin, join, group (player), results.
 - **API first:** everything the player pages do goes through a JSON API, so a group can be played by an external bot (§5) with the same actions:
+  - `POST /api/join/{code}/bot`: a bot asks to join with its own group (§5); returns the group's key and the bot's token
   - `GET /api/group`: the group's state (stance, goal, evidence, agents and statuses, own screening results, timeline events, themes, clock, phase)
   - `POST /api/goal`: choose the goal (locks it)
   - `POST /api/evidence`, `DELETE /api/evidence/{id}`: add or remove evidence
@@ -383,7 +386,7 @@ Every number that may change after playtests. These are settings in `config.toml
   - a public Markdown page explaining the API for bot players, with the current scenario filled in and no secrets
 - **Access:**
   - The GM's admin page sits behind one shared admin password, kept in the server's environment file.
-  - Each player gets a group token when they claim a group, and each bot gets one from the GM. Tokens are stored as hashes only. A link carrying a token sets a cookie and the token is removed from the address bar. Pages send `Referrer-Policy: no-referrer`. The GM can revoke and reissue a token.
+  - Each player gets a group token when they claim a group, and each bot gets one when it asks to join, which works once the GM approves its group. Tokens are stored as hashes only. A link carrying a token sets a cookie and the token is removed from the address bar. Pages send `Referrer-Policy: no-referrer`. The GM can revoke and reissue a token.
 - **Secrets:** the OpenAI key and admin password live in a `.env` file, never committed. All game LLM calls share one OpenAI key.
 - **Cost tracking:** every LLM and embedding call's token use is recorded per run and per purpose (agents, generation, filters, analysis, judging), with an estimated cost from per-model prices in config. The admin page shows each run's current step and log lines, elapsed time, tokens and cost.
 - **Hosting:** a small cloud server (about 2 vCPU, 4 GB RAM; the heavy work runs on OpenAI's side), Ubuntu LTS, Caddy for HTTPS, the app as a `systemd` service. The build includes setup, deploy, backup and health-check scripts, and a `/health` endpoint.

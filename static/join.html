@@ -18,16 +18,16 @@
       <p class="question" id="question"></p>
       <p class="muted small" id="source"></p>
     </div>
-    <h2>Pick your team</h2>
-    <p class="muted small">You play one team for the whole game. Once you pick, no one else can.</p>
-    <div id="teams"></div>
+    <h2>Pick your group</h2>
+    <p class="muted small">You play one group for the whole game. Once you pick, no one else can.</p>
+    <div id="groups"></div>
     <p class="msg" id="msg"></p>
   </div>
   <div id="picked" class="card hidden">
     <h2 style="margin-top:0">You're in</h2>
-    <p>Keep this link: it brings you back to your team if you close the page or change browser. Don't share it.</p>
+    <p>Keep this link: it brings you back to your group if you close the page or change browser. Don't share it.</p>
     <pre id="link"></pre>
-    <p><a href="/play">Go to your team →</a></p>
+    <p><a href="/play">Go to your group →</a></p>
   </div>
 </main>
 <script src="/static/common.js"></script>
@@ -50,23 +50,23 @@ async function load() {
   $("#source").innerHTML = s.source ? `Based on <a href="${esc(s.source)}" target="_blank" rel="noopener">a real consultation</a>.` : "";
   if (!$("#picked").classList.contains("hidden")) return;
   $("#intro").classList.remove("hidden");
-  $("#teams").innerHTML = state.teams.map(t => `<div class="card">
+  $("#groups").innerHTML = state.groups.map(t => `<div class="card">
       <div class="row"><h3 class="grow" style="margin:0">${esc(t.name)}</h3>
-        ${t.taken ? '<span class="pill">taken</span>' : state.status === "setup" ? `<button type="button" data-team="${t.id}">Play as ${esc(t.name)}</button>` : ""}</div>
+        ${t.bot ? '<span class="pill">played by a bot</span>' : t.taken ? '<span class="pill">taken</span>' : state.status === "setup" ? `<button type="button" data-group="${t.id}">Play as ${esc(t.name)}</button>` : ""}</div>
       <p class="muted small">${esc(t.type)}</p><p>${esc(t.description)}</p></div>`).join("");
   tick();
 }
 
 function tick() {
-  if (state) $("#time").textContent = state.status === "setup" ? timeLeft(state.clock) : "Setup is over: teams can no longer be picked.";
+  if (state) $("#time").textContent = state.status === "setup" ? timeLeft(state.clock) : "Setup is over: groups can no longer be picked.";
 }
 
-$("#teams").addEventListener("click", async ev => {
-  const b = ev.target.closest("button[data-team]");
+$("#groups").addEventListener("click", async ev => {
+  const b = ev.target.closest("button[data-group]");
   if (!b) return;
   b.disabled = true;
   try {
-    const r = await api(`/api/join/${code}`, { method: "POST", body: { team_id: +b.dataset.team } });
+    const r = await api(`/api/join/${code}`, { method: "POST", body: { group_id: +b.dataset.group } });
     $("#link").textContent = r.link;
     $("#picked").classList.remove("hidden");
     $("#intro").classList.add("hidden");

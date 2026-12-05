@@ -26,7 +26,7 @@ def check() -> None:
     print(f"config: ok ({cfg.database})")
     for s in list_scenarios():
         load_scenario(cfg, s["id"])
-        print(f"scenario {s['id']}: ok ({s['teams']} teams)")
+        print(f"scenario {s['id']}: ok ({s['groups']} groups)")
     open_db(cfg.database)
     print(f"database: ok ({one('SELECT COUNT(*) AS n FROM games')['n']} games)")
     if not cfg.secret("ADMIN_PASSWORD"):

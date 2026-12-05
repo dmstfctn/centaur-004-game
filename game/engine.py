@@ -36,7 +36,7 @@ class Engine:
         self.ais: dict[int, AI] = {}  # game → AI for writing, screening and generation
         self.tasks: dict[tuple, asyncio.Task] = {}  # (kind, key) → task
         self.task_game: dict[tuple, int | None] = {}  # (kind, key) → its game
-        self.examples: dict[tuple, asyncio.Future] = {}  # (team, evidence key) → being written
+        self.examples: dict[tuple, asyncio.Future] = {}  # (group, evidence key) → being written
         self.active_run: dict[int, int] = {}  # game → run id
         self.last_screen: dict[int, float] = {}
         self.last_flush = 0.0
@@ -124,41 +124,41 @@ class Engine:
     # ------------------------------------------------------------ preparing: personas and goals
 
     async def prepare(self, game_id: int) -> None:
-        """Personas and suggested goals for every claimed team, then play starts. Evidence for each suggested goal is
+        """Personas and suggested goals for every claimed group, then play starts. Evidence for each suggested goal is
         written in the background while players choose."""
         g = G.get_game(game_id)
         ai, rng = self.ai(g), random.Random()
-        claimed = [t for t in G.teams_of(game_id) if t["claimed_at"]]
+        claimed = [t for t in G.groups_of(game_id) if t["claimed_at"]]
 
-        async def one_team(team):
-            if one("SELECT COUNT(*) AS n FROM agents WHERE team_id = ?", team["id"])["n"] and team["suggestions"]:
+        async def one_group(group):
+            if one("SELECT COUNT(*) AS n FROM agents WHERE group_id = ?", group["id"])["n"] and group["suggestions"]:
                 return  # done before a restart
-            personas, goals = await asyncio.gather(W.make_personas(ai, g["scenario"], team, g["settings"], rng),
-                                                   W.suggest_goals(ai, g["scenario"], team, g["settings"]))
-            G.store_preparation(team["id"], personas, [{**s, "evidence": None} for s in goals])
+            personas, goals = await asyncio.gather(W.make_personas(ai, g["scenario"], group, g["settings"], rng),
+                                                   W.suggest_goals(ai, g["scenario"], group, g["settings"]))
+            G.store_preparation(group["id"], personas, [{**s, "evidence": None} for s in goals])
 
-        await asyncio.gather(*(one_team(t) for t in claimed))
+        await asyncio.gather(*(one_group(t) for t in claimed))
         G.start_play(game_id)
-        for t in G.teams_of(game_id):
+        for t in G.groups_of(game_id):
             if t["claimed_at"]:
                 self.spawn("suggested", t["id"], self.suggested_evidence(g, t["id"]), game_id)
 
-    async def suggested_evidence(self, g: dict, team_id: int) -> None:
-        team = G.get_team(team_id)
+    async def suggested_evidence(self, g: dict, group_id: int) -> None:
+        group = G.get_group(group_id)
         ai, rng = self.ai(g), random.Random()
 
         async def for_goal(i: int, s: dict):
             if s.get("evidence") is None:
-                s["evidence"] = await W.make_evidence(ai, g["scenario"], team, s["goal"], g["settings"], rng)
+                s["evidence"] = await W.make_evidence(ai, g["scenario"], group, s["goal"], g["settings"], rng)
 
-        suggestions = team["suggestions"]
+        suggestions = group["suggestions"]
         await asyncio.gather(*(for_goal(i, s) for i, s in enumerate(suggestions)))
-        run("UPDATE teams SET suggestions = ? WHERE id = ?", js(suggestions), team_id)
+        run("UPDATE groups SET suggestions = ? WHERE id = ?", js(suggestions), group_id)
 
     def prepare_evidence(self, g: dict) -> None:
-        """Teams whose goal is locked get their evidence: the suggestion's, once ready, or fresh for their own goal."""
-        for t in G.teams_of(g["id"]):
-            if not t["goal_locked_at"] or one("SELECT 1 FROM evidence WHERE team_id = ?", t["id"]):
+        """Groups whose goal is locked get their evidence: the suggestion's, once ready, or fresh for their own goal."""
+        for t in G.groups_of(g["id"]):
+            if not t["goal_locked_at"] or one("SELECT 1 FROM evidence WHERE group_id = ?", t["id"]):
                 continue
             if t["goal_choice"] is not None:
                 ready = t["suggestions"][t["goal_choice"]].get("evidence")
@@ -169,58 +169,58 @@ class Engine:
             elif not self.busy("evidence", t["id"]):
                 self.spawn("evidence", t["id"], self.own_goal_evidence(g, t), g["id"])
 
-    async def own_goal_evidence(self, g: dict, team: dict) -> None:
-        pieces = await W.make_evidence(self.ai(g), g["scenario"], team, team["goal"], g["settings"], random.Random())
-        if not one("SELECT 1 FROM evidence WHERE team_id = ?", team["id"]):
-            G.add_evidence(team["id"], pieces, "generated")
+    async def own_goal_evidence(self, g: dict, group: dict) -> None:
+        pieces = await W.make_evidence(self.ai(g), g["scenario"], group, group["goal"], g["settings"], random.Random())
+        if not one("SELECT 1 FROM evidence WHERE group_id = ?", group["id"]):
+            G.add_evidence(group["id"], pieces, "generated")
 
     # ------------------------------------------------------------ example submissions
 
-    async def example(self, team: dict) -> str:
-        """The example submission for the team's active evidence, written once per combination: by the team's first
+    async def example(self, group: dict) -> str:
+        """The example submission for the group's active evidence, written once per combination: by the group's first
         agent, as it would write now, but not submitted."""
-        key = G.evidence_key(team["id"])
-        if cached := one("SELECT text FROM examples WHERE team_id = ? AND evidence_key = ?", team["id"], key):
+        key = G.evidence_key(group["id"])
+        if cached := one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], key):
             return cached["text"]
-        fut = self.examples.get((team["id"], key))
+        fut = self.examples.get((group["id"], key))
         if fut is None:
-            fut = self.examples[(team["id"], key)] = asyncio.get_running_loop().create_task(self._example(team, key))
+            fut = self.examples[(group["id"], key)] = asyncio.get_running_loop().create_task(self._example(group, key))
         try:
             return await asyncio.shield(fut)
         finally:
             if fut.done():
-                self.examples.pop((team["id"], key), None)
+                self.examples.pop((group["id"], key), None)
 
-    async def _example(self, team: dict, key: str) -> str:
-        g = G.get_game(team["game_id"])
-        agent = one("SELECT persona FROM agents WHERE team_id = ? ORDER BY number LIMIT 1", team["id"])
+    async def _example(self, group: dict, key: str) -> str:
+        g = G.get_game(group["game_id"])
+        agent = one("SELECT persona FROM agents WHERE group_id = ? ORDER BY number LIMIT 1", group["id"])
         if not agent:
             raise G.GameError(409, "Your agents aren't ready yet")
-        evidence = G.evidence_of(team["id"], active_only=True)
-        written = await W.write_response(self.ai(g), g["scenario"], team, unjs(agent["persona"]), team["goal"], evidence,
+        evidence = G.evidence_of(group["id"], active_only=True)
+        written = await W.write_response(self.ai(g), g["scenario"], group, unjs(agent["persona"]), group["goal"], evidence,
                                          G.events_so_far(g["id"]), g["settings"], purpose="examples")
-        run("INSERT OR REPLACE INTO examples (team_id, evidence_key, text) VALUES (?, ?, ?)", team["id"], key,
+        run("INSERT OR REPLACE INTO examples (group_id, evidence_key, text) VALUES (?, ?, ?)", group["id"], key,
             written["response"])
         return written["response"]
 
     # ------------------------------------------------------------ agents writing
 
     def send_agents(self, g: dict) -> None:
-        due = all_("SELECT a.id, a.team_id FROM agents a JOIN teams t ON t.id = a.team_id "
+        due = all_("SELECT a.id, a.group_id FROM agents a JOIN groups t ON t.id = a.group_id "
                    "WHERE t.game_id = ? AND a.status = 'scheduled' AND a.write_at <= ? ORDER BY a.write_at",
                    g["id"], time.time())
         for a in due:
             run("UPDATE agents SET status = 'writing' WHERE id = ?", a["id"])
-            self.spawn("write", (a["id"], g["id"]), self.write(g, a["id"], a["team_id"]), g["id"])
+            self.spawn("write", (a["id"], g["id"]), self.write(g, a["id"], a["group_id"]), g["id"])
 
-    async def write(self, g: dict, agent_id: int, team_id: int) -> None:
-        team = G.get_team(team_id)
+    async def write(self, g: dict, agent_id: int, group_id: int) -> None:
+        group = G.get_group(group_id)
         agent = one("SELECT persona FROM agents WHERE id = ?", agent_id)
-        evidence = G.evidence_of(team_id, active_only=True)  # what's active as the agent starts writing
+        evidence = G.evidence_of(group_id, active_only=True)  # what's active as the agent starts writing
         events = G.events_so_far(g["id"])
         for attempt in range(WRITE_RETRIES + 1):
             try:
-                written = await W.write_response(self.ai(g), g["scenario"], team, unjs(agent["persona"]), team["goal"],
+                written = await W.write_response(self.ai(g), g["scenario"], group, unjs(agent["persona"]), group["goal"],
                                                  evidence, events, g["settings"])
                 break
             except Exception as e:
@@ -228,7 +228,7 @@ class Engine:
                     run("UPDATE agents SET status = 'failed', error = ? WHERE id = ?", f"{type(e).__name__}: {e}", agent_id)
                     raise
                 await asyncio.sleep(2)
-        if G.store_submission(team, agent_id, written) is None:
+        if G.store_submission(group, agent_id, written) is None:
             run("UPDATE agents SET status = 'stopped' WHERE id = ? AND status = 'writing'", agent_id)
 
     def writes_in_flight(self, game_id: int) -> bool:
@@ -356,17 +356,17 @@ class Engine:
         if not final:  # anything that arrived before the cutoff is screened first, so the snapshot is complete
             await self.screen_pending(g)
         exclude = g["settings"]["filters"]["screen"]["action"] == "exclude"
-        rows = all_("SELECT id, team_id, text, received_at, embedding, flagged FROM submissions "
+        rows = all_("SELECT id, group_id, text, received_at, embedding, flagged FROM submissions "
                     "WHERE game_id = ? AND received_at < ? AND embedding IS NOT NULL ORDER BY received_at", g["id"], cutoff)
-        submitted = {t["id"]: one("SELECT COUNT(*) AS n FROM submissions WHERE team_id = ? AND received_at < ?",
-                                  t["id"], cutoff)["n"] for t in G.teams_of(g["id"]) if t["claimed_at"]}
+        submitted = {t["id"]: one("SELECT COUNT(*) AS n FROM submissions WHERE group_id = ? AND received_at < ?",
+                                  t["id"], cutoff)["n"] for t in G.groups_of(g["id"]) if t["claimed_at"]}
         rows = [r for r in rows if not (exclude and r["flagged"])]
         say(f"Snapshot: {len(rows)} responses" + (" (after the screen)" if exclude else ""))
-        snapshot = pd.DataFrame([{"submission_id": r["id"], "team_id": r["team_id"], "text": r["text"],
+        snapshot = pd.DataFrame([{"submission_id": r["id"], "group_id": r["group_id"], "text": r["text"],
                                   "received_at": r["received_at"]} for r in rows],
-                                columns=["submission_id", "team_id", "text", "received_at"])
+                                columns=["submission_id", "group_id", "text", "received_at"])
         emb = np.stack([from_blob(r["embedding"]) for r in rows]) if rows else np.zeros((0, 1), dtype=np.float32)
-        goals = [{"team_id": t["id"], "goal": t["goal"]} for t in G.teams_of(g["id"]) if t["goal_locked_at"]]
+        goals = [{"group_id": t["id"], "goal": t["goal"]} for t in G.groups_of(g["id"]) if t["goal_locked_at"]]
         prev = self.previous_run(g["id"], run_id)
         r = await run_analysis(snapshot, emb, submitted, goals, g["question"], g["settings"], ai, say, final=final,
                                previous=prev)
@@ -405,9 +405,9 @@ class Engine:
                  [(run_id, sid, theme_ids[tid]) for sid, tids in r["mapping"].items() for tid in tids if tid in theme_ids])
             many("INSERT INTO details (run_id, submission_id, evidence_rich) VALUES (?, ?, ?)",
                  [(run_id, sid, int(v)) for sid, v in r["rich"].items()])
-            many("INSERT INTO goal_assessments (run_id, team_id, theme_id, level, reason) VALUES (?, ?, ?, ?, ?)",
-                 [(run_id, a["team_id"], theme_ids[a["topic_id"]], a["level"], a["reason"]) for a in r["assessments"]])
-            many("INSERT INTO metrics (run_id, team_id, goal_satisfaction, best_theme, share_in_themes, submitted, analysed, "
+            many("INSERT INTO goal_assessments (run_id, group_id, theme_id, level, reason) VALUES (?, ?, ?, ?, ?)",
+                 [(run_id, a["group_id"], theme_ids[a["topic_id"]], a["level"], a["reason"]) for a in r["assessments"]])
+            many("INSERT INTO metrics (run_id, group_id, goal_satisfaction, best_theme, share_in_themes, submitted, analysed, "
                  "in_themes, evidence_rich) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  [(run_id, tid, m["goal_satisfaction"], m["best_theme"], m["share_in_themes"], m["submitted"],
                    m["analysed"], m["in_themes"], m["evidence_rich"]) for tid, m in r["metrics"].items()])

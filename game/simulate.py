@@ -1,5 +1,6 @@
-"""A simulated game through the HTTP API, for testing, timing and cost: the GM creates a game and hands every team to
-a bot; the bots align, lock goals, change evidence and start their agents as a player would.
+"""A simulated game through the HTTP API, for testing, timing and cost. The GM creates a game; simulated players pick
+the scenario's groups through the join link, as a person's browser would, and an external bot asks to join with a
+group of its own, which the GM approves. Each then aligns, locks a goal, changes evidence and starts its agents.
 
     uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
 
@@ -27,7 +28,14 @@ ALIGNMENTS = [
     "Lawful neutral. A trade body run by a board of operators, with paid staff, a lobbyist and good contacts in "
     "the department. Members are mostly small family firms who worry about costs; we prefer measured, technical "
     "arguments and want to be seen as responsible.",
+    "Lawful good. A national union for secondary school teachers: thousands of members, a research office and a "
+    "press team, used to giving evidence to select committees. Members see the effects in classrooms every day, but "
+    "some worry that bans just push pupils to corner shops.",
 ]
+BOT_GROUP = {"name": "Secondary teachers' union", "type": "trade union", "stance": "for",
+             "description": "A union representing secondary school teachers across England, Scotland and Wales. Its "
+                            "members teach 11 to 18 year olds and deal with pupils' behaviour, concentration and "
+                            "wellbeing every day."}
 OWN_GOAL = "Get a theme saying that a ban would hurt grassroots e-sport events and the young people who run them."
 OWN_EVIDENCE = {"title": "Post on a gaming forum, 3 days ago",
                 "content": "Our county league only exists because a drinks brand pays for the venue and the prizes. "
@@ -44,7 +52,7 @@ class Bot:
         self.plan, self.log, self.error = plan, [], None
 
     def state(self) -> dict:
-        r = self.http.get("/api/team")
+        r = self.http.get("/api/group")
         r.raise_for_status()
         return r.json()
 
@@ -71,15 +79,17 @@ class Bot:
             say(f"bot {self.plan}: {self.error}")
 
     def _play(self):
-        s = self.state()
-        name = s["team"]["name"]
-        self.call("POST", "/api/alignment", json={"text": ALIGNMENTS[self.plan % 3], "confirm": True})
+        s = self.wait(lambda s: s["phase"] != "pending", "the GM's approval")
+        name = s["group"]["name"]
+        if s["phase"] == "declined":
+            raise RuntimeError(f"{name} was declined")
+        self.call("POST", "/api/alignment", json={"text": ALIGNMENTS[self.plan % len(ALIGNMENTS)], "confirm": True})
         s = self.wait(lambda s: s["phase"] == "goal", "goal phase")
         say(f"{name}: suggestions: " + " | ".join(x["goal"][:70] for x in s["suggestions"]))
         if self.plan == 1:  # its own goal
             self.call("POST", "/api/goal", json={"goal": OWN_GOAL})
         else:
-            i = 0 if self.plan == 0 else 1
+            i = {0: 0, 2: 1}.get(self.plan, 2)
             self.call("POST", "/api/goal", json={"goal": s["suggestions"][i]["goal"], "choice": i})
         t0 = time.time()
         s = self.wait(lambda s: s.get("evidence_ready"), "evidence")
@@ -120,13 +130,25 @@ def main():
     gm = httpx.Client(base_url=a.url, timeout=120)
     gm.post("/api/admin/login", json={"password": admin_password()}).raise_for_status()
     r = gm.post("/api/admin/games", json={"scenario": a.scenario, "setup_minutes": a.setup, "play_minutes": a.play,
-                                          "agents_per_team": a.agents, "run_interval": a.interval, "mini": not a.full})
+                                          "agents_per_group": a.agents, "run_interval": a.interval, "mini": not a.full})
     if r.status_code >= 400:
         raise SystemExit(f"Couldn't create the game: {r.status_code} {r.text}")
     gid = r.json()["id"]
     say(f"game {gid} created")
-    teams = gm.get(f"/api/admin/state?game={gid}").json()["view"]["teams"]
-    bots = [Bot(a.url, gm.post(f"/api/admin/teams/{t['id']}/bot").json()["token"], i) for i, t in enumerate(teams)]
+    view = gm.get(f"/api/admin/state?game={gid}").json()["view"]
+    code = view["game"]["join_code"]
+    players = []
+    for t in view["groups"]:  # players pick the scenario's groups on the join page
+        link = gm.post(f"/api/join/{code}", json={"group_id": t["id"]}).raise_for_status().json()["link"]
+        players.append(link.split("t=", 1)[1])
+    r = gm.post(f"/api/join/{code}/bot", json=BOT_GROUP)  # an external bot brings its own group
+    if r.status_code >= 400:
+        raise SystemExit(f"The bot couldn't ask to join: {r.status_code} {r.text}")
+    joined = r.json()
+    pending = [t for t in gm.get(f"/api/admin/state?game={gid}").json()["view"]["groups"] if t["approval"] == "pending"]
+    gm.post(f"/api/admin/groups/{pending[0]['id']}/approve").raise_for_status()
+    say(f"bot group {joined['key']} approved")
+    bots = [Bot(a.url, token, i) for i, token in enumerate(players + [joined["token"]])]
     threads = [threading.Thread(target=b.play) for b in bots]
     start = time.time()
     for t in threads:
@@ -156,13 +178,13 @@ def main():
     v = gm.get(f"/api/admin/state?game={gid}").json()["view"]
     report = {"game": gid, "minutes": round((time.time() - start) / 60, 1), "outcome": res["final_run"] and res["final_run"]["outcome"],
               "themes": [(t["label"], t["share"], t["position"]) for t in res["themes"]],
-              "teams": [{"name": t["name"], "goal": t["goal"], "metrics": t["metrics"], "series": t["series"],
+              "groups": [{"name": t["name"], "key": t["key"], "bot": t["bot"], "goal": t["goal"], "metrics": t["metrics"], "series": t["series"],
                          "goal_matches": [(m["level"], m["theme"]) for m in t["goal_matches"]],
                          "submitted": len(t["submissions"]),
                          "screened_out": sum(x["screen"] in ("set aside", "flagged") for x in t["submissions"]),
                          "near_duplicates_set_aside": sum(x["near_duplicate_set_aside"] for x in t["submissions"]),
                          "invented": sum(x["invented"] for x in t["submissions"]),
-                         "words": [x["words"] for x in t["submissions"]]} for t in res["teams"]],
+                         "words": [x["words"] for x in t["submissions"]]} for t in res["groups"]],
               "runs": [{k: r[k] for k in ("number", "final", "status", "analysed", "cost")} | {"took": round((r["finished_at"] or 0) - (r["started_at"] or 0))}
                        for r in v["runs"]],
               "spend": v["spend"], "bot_errors": [b.error for b in bots if b.error], "error": v["game"]["error"]}

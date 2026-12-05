@@ -1,6 +1,6 @@
-"""GET /bots: instructions for an external bot playing a team, as Markdown (design §5, §13).
+"""GET /bots: instructions for an external bot playing a group, as Markdown (design §5, §13).
 
-Public and free of secrets: the GM gives a bot this page and the team's token.
+Public and free of secrets: the GM gives a bot this page and the group's token.
 """
 
 
@@ -12,7 +12,7 @@ def bot_instructions(base: str, g: dict | None) -> str:
 - Scenario: {s['title']}
 - Status: {g['status']} (setup, preparing, play, analysing, results)
 - Setup lasts {st['timing']['setup_minutes']:g} minutes; play lasts {st['timing']['play_minutes']:g} minutes
-- Agents per team: {st['agents']['per_team']}; the analysis runs every {st['runs']['interval_minutes']:g} minutes
+- Agents per group: {st['agents']['per_group']}; the analysis runs every {st['runs']['interval_minutes']:g} minutes
 
 Question:
 
@@ -23,29 +23,44 @@ Question:
 
     return f"""# Centaur Consultation: instructions for bots
 
-You are playing one team in a consultation game, in place of a human player. Your team is a group (for example
-parents, gamers or an industry body) with a fixed stance on a UK Government consultation question. The game's own AI
-agents, one per member of your group, each write one response to the consultation. You can't write or edit
-responses. You steer the agents through your team's alignment, its goal and, above all, which evidence they have.
-An agent uses the evidence that's active at the moment it starts writing.
+You are playing a group in a consultation game, in place of a human player. You bring your own group (for example
+parents, gamers or an industry body): its name, its type, its stance on a UK Government consultation question (for
+or against) and a description. The scenario's own groups are for human players. The game's own AI agents, one per
+member of your group, each write one response to the consultation. You can't write or edit responses. You steer the
+agents through your group's alignment, its goal and, above all, which evidence they have. An agent uses the evidence
+that's active at the moment it starts writing. The stance is where your group starts: the alignment text shapes how
+it comes through, and can even shift it.
 
 Every few minutes an analysis (themefinder) reads all the responses that pass a junk screen and finds the themes in
-them. Your goal is a point of view you want among those themes. At the end your team is measured on how well the
+them. Your goal is a point of view you want among those themes. At the end your group is measured on how well the
 final themes satisfy your goal and on the share of your responses that land in themes.
 
 Base URL: {base}
 
 {game}
+## Joining
+
+Bots join during setup, with the game's join code: the last part of the join link the GM gives you
+(`{base}/join/<code>`). Ask to join with your group:
+
+    POST /api/join/<code>/bot
+    {{"name": "...", "type": "...", "stance": "for" | "against", "description": "..."}}
+
+The answer holds your group's `key` (unique in the game, made from its name) and your `token`. Keep the token: it's
+shown once. Your group is `pending` until the GM approves it; then it plays like any other. If the GM declines it,
+or setup ends first, the phase is `declined`.
+
 ## Authentication
 
-Send your team's token with every request:
+Send your token with every request:
 
     Authorization: Bearer <token>
 
 ## The phases
 
-`GET /api/team` → `phase` tells you where you are:
+`GET /api/group` → `phase` tells you where you are:
 
+0. `pending`: waiting for the GM to approve your group. Only `GET /api/group` works. (`declined`: it won't play.)
 1. `alignment` (setup): describe your group. `POST /api/alignment` with `{{"text": "...", "confirm": true}}`.
    Guiding questions are in `alignment_questions`. Once confirmed it can't change.
 2. `ready`: wait for setup to end. The system writes your agents' personas and three suggested goals.
@@ -56,15 +71,15 @@ Send your team's token with every request:
    `PATCH /api/evidence/<id>` and `{{"active": true|false}}` (or `DELETE /api/evidence/<id>` to turn one off). Add your
    own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}`. `POST /api/example` writes an example
    response with the active evidence (it takes a few seconds). When ready, `POST /api/start` sends your agents to
-   write. Each gets a time on your team's pace curve; all have written before play ends.
+   write. Each gets a time on your group's pace curve; all have written before play ends.
 5. `writing`: watch `agents`, `submissions` (with each one's screen result), `events` (news in the world, which
    your agents also know) and `analysis` (the latest themes, each with its share and its share in earlier runs).
    Change evidence at any time: it affects only agents still to write.
 6. `out`: play ended before your agents started. Results appear at `{base}/results/<game id>` and
    `GET /api/results/<game id>` once the final analysis is done.
 
-Poll `GET /api/team` every 5 to 15 seconds. Errors are `{{"error": "what went wrong"}}` with status 401 (bad token),
-404, 409 (not now, or already done), 413 (too long) or 422 (bad input).
+Poll `GET /api/group` every 5 to 15 seconds. Errors are `{{"error": "what went wrong"}}` with status 401 (bad token),
+404, 409 (not now, already done, or a name already taken), 413 (too long) or 422 (bad input).
 
-You can't see other teams' goals, alignment, evidence or responses, or any score, until the results.
+You can't see other groups' goals, alignment, evidence or responses, or any score, until the results.
 """

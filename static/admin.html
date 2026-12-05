@@ -26,7 +26,7 @@
       <div class="settings">
         <div><label for="ng-setup">Setup minutes</label><input type="number" id="ng-setup" min="0.5" step="0.5"></div>
         <div><label for="ng-play">Play minutes</label><input type="number" id="ng-play" min="1" step="0.5"></div>
-        <div><label for="ng-agents">Agents per team</label><input type="number" id="ng-agents" min="1" max="100"></div>
+        <div><label for="ng-agents">Agents per group</label><input type="number" id="ng-agents" min="1" max="100"></div>
         <div><label for="ng-interval">Analysis every (minutes)</label><input type="number" id="ng-interval" min="0.5" step="0.5"></div>
       </div>
       <label><input type="checkbox" id="ng-mini"> Every model on gpt-4.1-mini (for tests)</label>
@@ -56,16 +56,16 @@
         <p class="small"><a id="results-link">Results page</a> · <a id="export-json">Export JSON</a> · <a id="export-zip">Export CSV (zip)</a> · <a id="bots-link">Bot instructions</a></p>
       </div>
 
-      <h2>Teams</h2>
+      <h2>Groups</h2>
       <table>
-        <thead><tr><th>Team</th><th>Phase</th><th>Agents</th><th class="num">Responses</th><th class="num">Screened out</th><th>Goal</th><th></th></tr></thead>
-        <tbody id="teams"></tbody>
+        <thead><tr><th>Group</th><th>Phase</th><th>Agents</th><th class="num">Responses</th><th class="num">Screened out</th><th>Goal</th><th></th></tr></thead>
+        <tbody id="groups"></tbody>
       </table>
       <pre class="hidden" id="token-out"></pre>
 
       <h2>Scores <span class="muted small">(GM only until the results)</span></h2>
       <table>
-        <thead><tr><th>Team</th><th class="num">Goal satisfaction</th><th class="num">Share in themes</th><th class="num">Analysed / submitted</th><th class="num">Evidence-rich</th></tr></thead>
+        <thead><tr><th>Group</th><th class="num">Goal satisfaction</th><th class="num">Share in themes</th><th class="num">Analysed / submitted</th><th class="num">Evidence-rich</th></tr></thead>
         <tbody id="metrics"></tbody>
       </table>
 
@@ -110,10 +110,10 @@ function render() {
   const options = state.games.map(g => `<option value="${g.id}">#${g.id} ${esc(g.title.slice(0, 50))} (${g.status})</option>`).join("");
   if (sel.innerHTML !== options) sel.innerHTML = options;
   if (!$("#ng-scenario").options.length) {
-    setHtml("#ng-scenario", state.scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.teams} teams)</option>`).join(""));
+    setHtml("#ng-scenario", state.scenarios.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.groups} groups)</option>`).join(""));
     const d = state.defaults;
     $("#ng-setup").value = d.timing.setup_minutes; $("#ng-play").value = d.timing.play_minutes;
-    $("#ng-agents").value = d.agents.per_team; $("#ng-interval").value = d.runs.interval_minutes;
+    $("#ng-agents").value = d.agents.per_group; $("#ng-interval").value = d.runs.interval_minutes;
   }
   const v = state.view;
   $("#game").classList.toggle("hidden", !v);
@@ -142,17 +142,19 @@ function render() {
   $("#g-error").classList.toggle("hidden", !g.error);
   setHtml("#g-error", g.error ? `${esc(g.error)} <button type="button" class="secondary" data-action="clear_error">Clear</button>` : "");
 
-  setHtml("#teams", v.teams.map(t => {
+  setHtml("#groups", v.groups.map(t => {
     const agents = Object.entries(t.agents).map(([k, n]) => `${n} ${k}`).join(", ") || "–";
-    const buttons = !t.claimed_at && g.status === "setup" ? `<button type="button" class="secondary" data-bot="${t.id}">Play by bot</button>`
-      : t.claimed_at ? `<button type="button" class="secondary" data-reissue="${t.id}">New link</button>` : "";
-    return `<tr id="team-${t.id}"><td><strong>${esc(t.name)}</strong> ${t.bot ? '<span class="pill">bot</span>' : ""}<br><span class="muted small">${esc(stanceText(t.stance))}</span>
+    const buttons = t.approval === "pending" && g.status === "setup"
+      ? `<button type="button" data-decide="approve" data-group="${t.id}">Approve</button> <button type="button" class="secondary" data-decide="decline" data-group="${t.id}">Decline</button>`
+      : t.claimed_at ? `<button type="button" class="secondary" data-reissue="${t.id}" data-bot="${t.bot}">${t.bot ? "New token" : "New link"}</button>` : "";
+    return `<tr id="group-${t.id}"><td><strong>${esc(t.name)}</strong> ${t.bot ? '<span class="pill">bot</span>' : ""}<br><span class="muted small">${esc(t.key)} · ${esc(t.type)} · ${esc(stanceText(t.stance))}</span>
+        ${t.bot ? `<details><summary class="small">Description</summary><p class="small prose">${esc(t.description)}</p></details>` : ""}
         ${t.alignment ? `<details><summary class="small">Alignment</summary><p class="small prose">${esc(t.alignment)}</p></details>` : ""}</td>
       <td>${esc(t.phase)}</td><td class="small">${esc(agents)}</td><td class="num">${t.submitted}${t.pending ? ` <span class="muted small">(${t.pending} unscreened)</span>` : ""}</td>
       <td class="num">${t.flagged}</td><td class="small">${esc(t.goal || "–")}</td><td>${buttons}</td></tr>`;
   }).join(""));
 
-  setHtml("#metrics", v.metrics.length ? v.metrics.map(m => `<tr><td>${esc(m.team)}</td><td class="num">${m.goal_satisfaction.toFixed(3)}</td>
+  setHtml("#metrics", v.metrics.length ? v.metrics.map(m => `<tr><td>${esc(m.group)}</td><td class="num">${m.goal_satisfaction.toFixed(3)}</td>
       <td class="num">${pct(m.share_in_themes)}</td><td class="num">${m.analysed} / ${m.submitted}</td><td class="num">${m.evidence_rich}</td></tr>`).join("")
     : '<tr><td colspan="5" class="muted">No analysis yet</td></tr>');
 
@@ -184,8 +186,8 @@ async function showRun(id) {
   setHtml("#run-detail", `<div class="card"><h3 style="margin-top:0">Run #${r.number}${r.final ? " (final)" : ""}</h3>
     <p class="muted small">${r.snapshot_size ?? "–"} in the snapshot · ${r.analysed ?? "–"} analysed · ${r.set_aside ?? "–"} set aside by near-duplicates</p>${outcome}
     <div class="cols"><div><h3>Themes</h3>${themesHtml(d.themes.map(t => ({ ...t, history: [] })))}</div>
-    <div><h3>Goal matches</h3><table>${d.assessments.map(a => `<tr><td>${esc(a.team)}</td><td><span class="pill">${esc(a.level)}</span> ${esc(a.theme)}<br><span class="small muted">${esc(a.reason)}</span></td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table>
-    <h3>Near-duplicates by team</h3><table>${d.filters.map(f => `<tr><td>${esc(f.team)}</td><td class="num">${f.hits} in clusters, ${f.set_aside} set aside</td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table></div></div>
+    <div><h3>Goal matches</h3><table>${d.assessments.map(a => `<tr><td>${esc(a.group)}</td><td><span class="pill">${esc(a.level)}</span> ${esc(a.theme)}<br><span class="small muted">${esc(a.reason)}</span></td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table>
+    <h3>Near-duplicates by group</h3><table>${d.filters.map(f => `<tr><td>${esc(f.group)}</td><td class="num">${f.hits} in clusters, ${f.set_aside} set aside</td></tr>`).join("") || '<tr><td class="muted">None</td></tr>'}</table></div></div>
     <details><summary>Log</summary><pre class="log">${r.log.map(l => `${clockSec(l.t)} ${esc(l.m)}`).join("\n")}</pre></details></div>`);
   render();
 }
@@ -206,7 +208,7 @@ $("#ng-create").addEventListener("click", async () => {
   try {
     const r = await api("/api/admin/games", { method: "POST", body: {
       scenario: $("#ng-scenario").value, setup_minutes: +$("#ng-setup").value, play_minutes: +$("#ng-play").value,
-      agents_per_team: +$("#ng-agents").value, run_interval: +$("#ng-interval").value, mini: $("#ng-mini").checked } });
+      agents_per_group: +$("#ng-agents").value, run_interval: +$("#ng-interval").value, mini: $("#ng-mini").checked } });
     gameId = r.id; selectedRun = null; setHtml("#run-detail", ""); $("#new-game").open = false;
     $("#ng-msg").textContent = ""; load();
   } catch (e) { $("#ng-msg").className = "msg bad"; $("#ng-msg").textContent = e.message; }
@@ -218,12 +220,18 @@ document.addEventListener("click", ev => {
     if (b.dataset.action === "end_play" && !confirm("End play now? Agents still to write will stop.")) return;
     act(() => api(`/api/admin/games/${gameId}/action/${b.dataset.action}`, { method: "POST" }));
   }
-  const bot = ev.target.closest("button[data-bot]"), re = ev.target.closest("button[data-reissue]");
-  if (bot || re) {
-    if (re && !confirm("Issue a new link for this team? The old one stops working.")) return;
+  const decide = ev.target.closest("button[data-decide]");
+  if (decide) {
+    if (decide.dataset.decide === "decline" && !confirm("Decline this bot's group? It won't play.")) return;
+    act(() => api(`/api/admin/groups/${decide.dataset.group}/${decide.dataset.decide}`, { method: "POST" }));
+  }
+  const re = ev.target.closest("button[data-reissue]");
+  if (re) {
+    const bot = re.dataset.bot === "1";
+    if (!confirm(`Issue a new ${bot ? "token" : "link"} for this group? The old one stops working.`)) return;
     act(async () => {
-      const r = await api(bot ? `/api/admin/teams/${bot.dataset.bot}/bot` : `/api/admin/teams/${re.dataset.reissue}/token`, { method: "POST" });
-      $("#token-out").textContent = bot ? `Bot token (shown once): ${r.token}\nInstructions: ${r.instructions}\nPlayer link: ${r.link}` : `New team link (shown once): ${r.link}`;
+      const r = await api(`/api/admin/groups/${re.dataset.reissue}/token`, { method: "POST" });
+      $("#token-out").textContent = bot ? `New bot token (shown once; send it to the bot's owner): ${r.token}` : `New group link (shown once): ${r.link}`;
       $("#token-out").classList.remove("hidden");
     });
   }
