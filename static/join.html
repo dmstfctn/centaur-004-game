@@ -16,7 +16,6 @@
       <h2 style="margin-top:0">The consultation</h2>
       <p class="prose" id="context"></p>
       <p class="question" id="question"></p>
-      <p class="muted small" id="source"></p>
     </div>
     <h2>Pick your group</h2>
     <p class="muted small">You play one group for the whole game. Once you pick, no one else can.</p>
@@ -24,7 +23,7 @@
     <p class="msg" id="msg"></p>
   </div>
   <div id="picked" class="card hidden">
-    <h2 style="margin-top:0">You're in</h2>
+    <h2 style="margin-top:0" id="picked-name">You're in</h2>
     <p>Keep this link: it brings you back to your group if you close the page or change browser. Don't share it.</p>
     <pre id="link"></pre>
     <p><a href="/play">Go to your group →</a></p>
@@ -47,7 +46,6 @@ async function load() {
   $("#crumbs").innerHTML = statusCrumbs(state.status);
   $("#context").textContent = s.context;
   $("#question").textContent = s.question;
-  $("#source").innerHTML = s.source ? `Based on <a href="${esc(s.source)}" target="_blank" rel="noopener">a real consultation</a>.` : "";
   if (!$("#picked").classList.contains("hidden")) return;
   $("#intro").classList.remove("hidden");
   $("#groups").innerHTML = state.groups.map(t => `<div class="card">
@@ -67,6 +65,8 @@ $("#groups").addEventListener("click", async ev => {
   b.disabled = true;
   try {
     const r = await api(`/api/join/${code}`, { method: "POST", body: { group_id: +b.dataset.group } });
+    const name = state.groups.find(t => t.id === +b.dataset.group)?.name;
+    if (name) $("#picked-name").textContent = `You're ${name}`;
     $("#link").textContent = r.link;
     $("#picked").classList.remove("hidden");
     $("#intro").classList.add("hidden");
