@@ -18,11 +18,6 @@
   <!-- Setup: alignment -->
   <section id="s-alignment" class="hidden">
     <div class="card">
-      <h2 style="margin-top:0" id="sc-title"></h2>
-      <p class="prose" id="sc-context"></p>
-      <p class="question" id="sc-question"></p>
-    </div>
-    <div class="card">
       <h2 style="margin-top:0">Your group</h2>
       <p id="group-description"></p>
       <p>Your group starts out <strong id="group-stance"></strong> the proposal in the question. You can't change that directly, but your alignment shapes how it comes through, and can even shift it.</p>
@@ -158,6 +153,7 @@ function render() {
   document.title = d.group.name;
   $("#group-name").textContent = d.group.name;
   setHtml("#crumbs", statusCrumbs(g.status));
+  consultation(g.scenario, g.clock);
   $("#group-line").textContent = `${d.group.type} · ${stanceText(d.group.stance)}`;
   if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }
 
@@ -205,7 +201,7 @@ function agentState(a) {
 }
 
 function writesText(a) {
-  if (a.status === "scheduled") return `writes ${clockSec(a.write_at)}, day ${Math.floor(dayOf(a.write_at))}`;
+  if (a.status === "scheduled") return `writes ${clockSec(a.write_at)}, day ${dayNumber(dayOf(a.write_at), data.game.clock.days)}`;
   if (a.status === "waiting") return "waits for you to start your agents";
   return a.status;
 }
@@ -227,9 +223,9 @@ function renderTimeline() {
     p.lane = lane;
   }
   const top = 36, height = top + Math.max(laneEnds.length, 3) * 15 + 22;
-  const days = Array.from({ length: Math.floor(c.days) + 1 }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i}</div>`).join("");
+  const days = Array.from({ length: Math.ceil(c.days) }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i + 1}</div>`).join("");  // each label at the start of its day
   const events = d.events.map((e, i) => `<button type="button" class="tl-event ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
-      style="left:${x(e.day)}px" aria-label="Day ${Math.round(e.day)}: ${esc(e.title)}" title="Day ${Math.round(e.day)}: ${esc(e.title)}"></button>`).join("");
+      style="left:${x(e.day)}px" aria-label="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}" title="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}"></button>`).join("");
   const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
       data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 15}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
       title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
@@ -262,7 +258,7 @@ function renderSelection() {
   if (!selected) { el.textContent = ""; return; }
   if (selected[0] === "e") {
     const e = d.events[+selected.slice(1)];
-    if (e) { el.innerHTML = `<strong>Day ${Math.round(e.day)}: ${esc(e.title)}</strong>. ${esc(e.text)}`; return; }
+    if (e) { el.innerHTML = `<strong>Day ${dayNumber(e.day, data.game.clock.days)}: ${esc(e.title)}</strong>. ${esc(e.text)}`; return; }
   } else {
     const a = d.agents.find(a => "a" + a.id === selected);
     if (a) {
@@ -304,9 +300,6 @@ function enterPhase(phase) {
   shownPhase = phase;
   const d = data, s = d.game.scenario;
   if (phase === "alignment") {
-    $("#sc-title").textContent = s.title;
-    $("#sc-context").textContent = s.context;
-    $("#sc-question").textContent = s.question;
     $("#group-description").textContent = d.group.description;
     $("#group-stance").textContent = stanceText(d.group.stance);
     setHtml("#questions", d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join(""));
@@ -320,15 +313,14 @@ function enterPhase(phase) {
 }
 
 function stats() {
-  const d = data, c = d.game.clock, day = gameDay(c);
-  const cells = [[timeLeft(c), "game clock"]];
-  if (day != null) cells.push([`Day ${Math.floor(day)} of ${c.days}`, "in the consultation"]);
+  const d = data, cells = [];  // the time and the day are in the consultation header
   if (d.game.next_run_at) cells.push([clock(d.game.next_run_at), `next analysis (every ${d.game.run_interval_minutes} min)`]);
   if (d.counts) {
     cells.push([`${d.counts.submitted} / ${d.counts.agents}`, "responses written"]);
     cells.push([d.counts.set_aside, "set aside by the screen"]);
     if (d.counts.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
   }
+  show("#stats", cells.length);
   setHtml("#stats", cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join(""));
 }
 
@@ -337,7 +329,7 @@ function renderAnalysis() {
   $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
   setHtml("#themes", themesHtml(a.themes));
-  setHtml("#events", eventsHtml(data.events));
+  setHtml("#events", eventsHtml(data.events, data.game.clock.days));
 }
 
 function renderEvidence() {

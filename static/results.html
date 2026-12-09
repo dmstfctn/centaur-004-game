@@ -9,7 +9,6 @@
 <body class="dark">
 <main>
   <div class="row"><h1 class="grow" id="title">Results</h1><span id="crumbs"></span></div>
-  <p class="question" id="question"></p>
   <p class="msg" id="msg"></p>
   <div id="results" class="hidden">
     <div class="card" id="outcome"></div>
@@ -49,7 +48,7 @@ function render(d) {
   const s = d.game.scenario;
   document.title = "Results: " + s.title;
   $("#title").textContent = s.title;
-  $("#question").textContent = s.question;
+  consultation(s, d.game.clock || { status: d.game.status });
   $("#crumbs").innerHTML = statusCrumbs(d.game.status);
   $("#results").classList.remove("hidden");
   const o = d.final_run?.outcome;
@@ -81,7 +80,7 @@ function render(d) {
         <p class="prose">${esc(x.text)}</p></div>`).join("")}</details>
     </div>`;
   }).join("");
-  $("#events").innerHTML = eventsHtml(d.events);
+  $("#events").innerHTML = eventsHtml(d.events, d.game.clock?.days);
 }
 
 load();

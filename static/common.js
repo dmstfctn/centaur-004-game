@@ -64,6 +64,9 @@ function timeLeft(c) {
   return "ended";
 }
 
+// Days are counted from 1: the first day of the consultation is day 1, and its last is day `days`
+function dayNumber(d, days = Infinity) { return Math.max(1, Math.min(days, Math.floor(d) + 1)); }
+
 function gameDay(c) {
   if (!c.play_started_at) return null;
   const t = Math.min(now(), c.play_ends_at);
@@ -110,12 +113,79 @@ function themesHtml(themes) {
   return themes.map(t => themeHtml(t, max)).join("");
 }
 
-function eventsHtml(events) {
+function eventsHtml(events, days) {
   if (!events.length) return '<p class="muted">Nothing in the news yet.</p>';
   return `<ul class="events">${events.slice().reverse().map(e =>
-    `<li><span class="muted small">Day ${Math.round(e.day)}</span> <strong>${esc(e.title)}</strong><br>${esc(e.text)}</li>`).join("")}</ul>`;
+    `<li><span class="muted small">Day ${dayNumber(e.day, days)}</span> <strong>${esc(e.title)}</strong><br>${esc(e.text)}</li>`).join("")}</ul>`;
 }
 
 function stanceText(stance) { return stance === "for" ? "in favour" : "against"; }
 
 function wordCount(s) { return (s.trim().match(/\S+/g) || []).length; }
+
+// ---------------------------------------------------------------- the consultation header (player pages)
+// The context, the question and the time left in this stage, in black at the top of the page. Once it has scrolled
+// away, a one-line bar with the question and the time stays at the top; clicking it shows the whole header over the
+// page, and clicking again or scrolling closes it. Call consultation(scenario, clock) on every load.
+
+let consult = null;
+
+function consultTime(c) {
+  if (!c) return "";
+  if (c.status === "setup") return `<strong>${duration(c.setup_ends_at - now())} remaining</strong>`;
+  if (c.status === "preparing") return "<strong>Preparing agents…</strong>";
+  if (c.status === "play") return `Day ${dayNumber(gameDay(c), c.days)} of ${c.days}, <strong>${duration(c.play_ends_at - now())} remaining</strong>`;
+  if (c.status === "analysing") return "<strong>Analysing consultation...</strong>";
+  return "<strong>Results</strong>";
+}
+
+function consultInner(more) {
+  return `<div class="${more ? "consult-more" : ""}"><h2>Consultation</h2><p class="prose consult-context"></p></div>
+    <div class="consult-line"><p class="consult-q"></p><p class="consult-time"></p></div>`;
+}
+
+function consultation(scenario, clock) {
+  if (!consult) {
+    const header = document.createElement("header");
+    header.className = "consult";
+    header.setAttribute("aria-label", "The consultation");
+    header.innerHTML = consultInner(false);
+    const bar = document.createElement("div");
+    bar.className = "consult-bar";
+    bar.hidden = true;
+    bar.setAttribute("role", "button");
+    bar.tabIndex = 0;
+    bar.setAttribute("aria-expanded", "false");
+    bar.title = "Show the consultation in full";
+    bar.innerHTML = consultInner(true);
+    document.body.prepend(header, bar);
+    consult = { header, bar, clock: null, openedAt: 0 };
+
+    const setOpen = on => {
+      bar.classList.toggle("open", on);
+      bar.setAttribute("aria-expanded", String(on));
+      bar.title = on ? "Close" : "Show the consultation in full";
+      consult.openedAt = scrollY;
+    };
+    bar.addEventListener("click", () => setOpen(!bar.classList.contains("open")));
+    bar.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bar.click(); } });
+    addEventListener("scroll", () => { if (bar.classList.contains("open") && Math.abs(scrollY - consult.openedAt) > 8) setOpen(false); },
+      { passive: true });
+    new IntersectionObserver(([e]) => {
+      bar.hidden = e.isIntersecting;
+      if (e.isIntersecting) setOpen(false);
+    }).observe(header);
+    setInterval(consultTick, 1000);
+  }
+  for (const el of [consult.header, consult.bar]) {
+    $(".consult-context", el).textContent = scenario.context;
+    $(".consult-q", el).textContent = scenario.question;
+  }
+  consult.clock = clock;
+  consultTick();
+}
+
+function consultTick() {
+  const html = consultTime(consult.clock);
+  for (const el of [consult.header, consult.bar]) { const t = $(".consult-time", el); if (t.innerHTML !== html) t.innerHTML = html; }
+}

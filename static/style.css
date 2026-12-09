@@ -105,3 +105,20 @@ tr.selected { outline: 2px solid var(--fg); }
   .theme .spark-cell { display: none; }
   th.hide-narrow, td.hide-narrow { display: none; }
 }
+
+/* The consultation header on the player pages: black, full width, then a one-line bar fixed at the top once it has
+   scrolled away. The open bar shows the whole header over the page. */
+.consult, .consult-bar { background: #000; color: #fff; padding: 14px 16px; }
+.consult h2, .consult-bar h2 { font-size: 1em; margin: 0; }
+.consult p, .consult-bar p { margin: 0; }
+.consult-context { max-width: 42em; margin-bottom: 14px !important; }
+.consult-line { display: flex; gap: 24px; align-items: baseline; }
+.consult-q { flex: 1; font-weight: bold; }
+.consult-time { white-space: nowrap; }
+.consult-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding-top: 8px; padding-bottom: 8px; cursor: pointer;
+  max-height: 100vh; overflow-y: auto; }
+.consult-bar .consult-more { display: none; }
+.consult-bar:not(.open) .consult-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.consult-bar.open { padding-top: 14px; padding-bottom: 14px; }
+.consult-bar.open .consult-more { display: block; }
+body.dark .consult, body.dark .consult-bar { border-bottom: var(--line); }
