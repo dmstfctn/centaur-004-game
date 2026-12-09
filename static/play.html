@@ -19,6 +19,7 @@
       <span><span class="tl-key-event"></span> event/news</span>
       <span><span class="tl-key-run"></span> analysis</span>
     </span>
+    <button type="button" class="tl-notice hidden" id="tl-notice"></button>
     <button type="button" class="secondary hidden" id="tl-follow">Current time</button>
   </div>
   <div class="tl-pop small hidden" id="tl-pop" aria-live="polite"></div>
@@ -74,6 +75,11 @@
       <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
     </section>
 
+    <!-- Play: where the analysis stands, under the goal it measures; then what the player can change -->
+    <section id="s-writing" class="hidden">
+      <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
+    </section>
+
     <!-- Play: the alignment, which can still change -->
     <section id="s-align-play" class="hidden">
       <form onsubmit="return false">
@@ -116,11 +122,6 @@
     <p class="msg" id="agents-msg"></p>
   </section>
 
-  <!-- Play: the analysis, once agents are writing (the news is on the timeline) -->
-  <section id="s-writing" class="hidden">
-    <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
-  </section>
-
   <section id="s-out" class="hidden">
     <div class="card"><p>Play ended before your agents started writing, so your group has no responses in this game.</p></div>
   </section>
@@ -129,7 +130,8 @@
 <script src="/static/common.js"></script>
 <script>
 let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
-let openResponses = new Set();  // agents whose response is open under their row
+let openResponses = new Set();
+let themesSeen = null;  // the latest analysis the player has had on screen (kept in localStorage per group)  // agents whose response is open under their row
 let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
@@ -150,7 +152,7 @@ async function load() {
 
 function render() {
   const d = data, g = d.game, phase = d.phase;
-  document.title = d.group.name;
+  document.title = (themesPending() ? "(New themes) " : "") + d.group.name;
   $("#group-name").textContent = d.group.name;
   setHtml("#crumbs", statusCrumbs(g.status));
   consultation(g.scenario, g.clock);
@@ -228,7 +230,9 @@ function renderTimeline() {
   const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
       data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 12}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
       title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
-  const runs = analysisTimes().map((t, i) => `<button type="button" class="tl-run ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
+  const times = analysisTimes(), finished = d.analysis.run?.finished_at;
+  const latest = finished ? times.findLastIndex(t => t <= finished + 1) : -1;
+  const runs = times.map((t, i) => `<button type="button" class="tl-run ${t <= now() ? "done" : "upcoming"} ${i === latest ? "latest" : ""} ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
       style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
   const nowX = x(gameDay(c));
   const empty = placed.length ? "" : `<p class="tl-empty muted small">Your agents appear here, at the times they'll write, once you start them.</p>`;
@@ -275,7 +279,8 @@ function renderSelection() {
   const d = data, el = $("#tl-pop");
   let html = "";
   if (selected?.[0] === "r") {
-    if (analysisTimes()[+selected.slice(1)]) html = `<strong>${esc(runText(+selected.slice(1)))}</strong><br>The themes below update after each analysis.`;
+    const t = analysisTimes()[+selected.slice(1)];
+    if (t) html = `<strong>${esc(runText(+selected.slice(1)))}</strong><br>${t <= now() ? '<a href="#" data-goto-themes>See the themes</a>' : "The themes update after it runs."}`;
   } else if (selected?.[0] === "e") {
     const e = d.events[+selected.slice(1)];
     if (e) html = `<strong>Day ${dayNumber(e.day, d.game.clock.days)}: ${esc(e.title)}</strong><br>${esc(e.text)}`;
@@ -356,8 +361,79 @@ function renderAnalysis() {
   const a = data.analysis;
   $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
-  setHtml("#themes", themesHtml(a.themes));
+  setHtml("#themes", compactThemesHtml(a.themes));
+  noticeThemes();
 }
+
+// The themes, one line each: label, change since the last analysis, share across runs, share now. Click for the
+// description.
+function compactThemesHtml(themes) {
+  if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
+  const max = Math.max(...themes.map(t => t.share), 0.01);
+  return themes.map(t => {
+    const h = t.history || [], prev = h.length > 1 ? h[h.length - 2] : null;
+    const change = t.new ? ' <span class="pill">new</span>' : prev == null ? "" : changeHtml(t.share - prev);
+    return `<details class="theme compact"><summary>
+        <span><span class="label">${esc(t.label)}</span>${change}</span>
+        <span class="spark-cell">${sparkline(h, 120, 20, "share across runs")}</span>
+        <span class="num">${pct(t.share)}<span class="bar"><span style="width:${(t.share / max * 100).toFixed(1)}%"></span></span></span>
+      </summary><p class="desc small">${esc(t.description)}</p></details>`;
+  }).join("");
+}
+
+function changeHtml(d) {
+  const pts = Math.abs(d * 100);
+  if (pts < 0.05) return ' <span class="change muted small" title="no change since the last analysis">–</span>';
+  const up = d > 0;
+  return ` <span class="change small" title="${up ? "up" : "down"} ${pts.toFixed(1)} points since the last analysis">${up ? "▲" : "▼"} ${pts.toFixed(1)}</span>`;
+}
+
+// ---------------------------------------------------------------- telling the player the themes have changed
+// A new analysis puts a notice in the timeline strip (and the tab title) until the themes have been on screen.
+
+function themesPending() {
+  const run = data?.analysis?.run;
+  return !!run && themesSeen != null && run.number > themesSeen && !$("#s-writing").classList.contains("hidden");
+}
+
+function noticeThemes() {
+  const run = data.analysis.run, key = `themes-seen-${data.group.id}`;
+  if (themesSeen == null) {
+    const stored = localStorage.getItem(key);
+    themesSeen = stored == null ? (run?.number || 0) : +stored;  // first visit: nothing to announce yet
+    localStorage.setItem(key, themesSeen);
+  }
+  checkThemesSeen();
+  const pending = themesPending();
+  if (pending) {
+    $("#tl-notice").textContent = `Themes updated ${clock(run.finished_at)} ↓`;
+    $("#tl-notice").title = `${run.final ? "The final analysis" : `Analysis ${run.number}`} finished at ${clock(run.finished_at)}: see the themes`;
+  }
+  show("#tl-notice", pending);
+  document.title = (pending ? "(New themes) " : "") + data.group.name;
+}
+
+function checkThemesSeen() {
+  const run = data?.analysis?.run, box = $("#themes");
+  if (!run || run.number <= themesSeen || document.hidden || $("#s-writing").classList.contains("hidden")) return;
+  const r = box.getBoundingClientRect(), stripBottom = $("#s-timeline").getBoundingClientRect().bottom;
+  const visible = Math.min(r.bottom, innerHeight) - Math.max(r.top, stripBottom);
+  if (visible < Math.min(120, r.height)) return;
+  themesSeen = run.number;
+  localStorage.setItem(`themes-seen-${data.group.id}`, themesSeen);
+  show("#tl-notice", false);
+  document.title = data.group.name;
+}
+
+function goToThemes() {
+  const el = $("#s-writing"), stripBottom = $("#s-timeline").getBoundingClientRect().bottom;
+  scrollTo({ top: el.getBoundingClientRect().top + scrollY - stripBottom - 8, behavior: "smooth" });
+}
+
+$("#tl-notice").addEventListener("click", goToThemes);
+document.addEventListener("click", ev => { if (ev.target.closest("[data-goto-themes]")) { ev.preventDefault(); goToThemes(); } });
+addEventListener("scroll", () => { if (data) checkThemesSeen(); }, { passive: true });
+document.addEventListener("visibilitychange", () => { if (data) checkThemesSeen(); });
 
 function renderEvidence() {
   const d = data;

@@ -97,7 +97,7 @@ tr.selected { outline: 2px solid var(--fg); }
 .tl-strip { position: sticky; top: calc(1.25rem + 16px); z-index: 5; background: var(--bg); padding: 10px 16px 8px;
   border-bottom: 1px solid #000; }
 .tl-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; min-height: 1.6em; }
-.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: small; }
+.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: small; min-width: 0; }
 .tl-keys > span { white-space: nowrap; }
 .tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: -1px; background: var(--bg); }
 .tl-key.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
@@ -159,3 +159,22 @@ a.show-response { color: #00e; white-space: nowrap; }
 .has-response > td { border-bottom: 0; }  /* the agent's row and its open response read as one */
 .response-row > td { border-bottom: var(--line); padding-top: 0; }
 .response-row .card { contain: inline-size; }  /* an open response doesn't widen the table's columns */
+
+/* Themes on the play page: one line each, the description on click */
+.theme.compact { display: block; padding: 0; }
+.theme.compact > summary { display: grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center; padding: 6px 0;
+  cursor: pointer; list-style: none; }
+.theme.compact > summary::-webkit-details-marker { display: none; }
+.theme.compact > summary .label::before { content: "▸ "; }
+.theme.compact[open] > summary .label::before { content: "▾ "; }
+.theme.compact .num .bar { display: block; }
+.theme.compact .num .bar > span { display: block; height: 100%; background: var(--fg); }
+.theme.compact .desc { margin: 0 0 8px; }
+.theme .change { white-space: nowrap; margin-left: 6px; }
+@media (max-width: 640px) { .theme.compact > summary { grid-template-columns: 1fr 70px; } }
+
+/* A new analysis: a notice in the timeline strip until the themes have been on screen */
+.tl-notice { margin-left: auto; white-space: nowrap; flex-shrink: 0; background: var(--fg); color: var(--bg); border: 0; padding: 2px 8px; font: inherit; font-size: small;
+  font-weight: bold; cursor: pointer; }
+.tl-run.upcoming { opacity: .35; }
+.tl-run.latest { outline: 1px solid var(--fg); outline-offset: 2px; }
