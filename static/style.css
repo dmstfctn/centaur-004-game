@@ -145,6 +145,17 @@ tr.selected { outline: 2px solid var(--fg); }
 .consult-bar:not(.open) .consult-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .consult-bar.open { padding-top: 14px; padding-bottom: 14px; }
 .consult-bar.open .consult-more { display: block; }
+/* With a second column (the themes on the play page): the description left, the column right; stacked when narrow */
+.consult, .consult-bar { --fg: #fff; --bg: #000; --line: 1px solid #fff; }
+.consult.has-aside .consult-cols, .consult-bar.open.has-aside .consult-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 32px; margin-bottom: 14px; }
+.has-aside .consult-context { margin-bottom: 0 !important; }
+.consult-aside:empty { display: none; }
+.consult-aside .analysis-note { margin-bottom: 6px !important; }
+.consult-aside .theme.compact > summary { cursor: pointer; }
+@media (max-width: 800px) {
+  .consult.has-aside .consult-cols, .consult-bar.open.has-aside .consult-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
 body.dark .consult, body.dark .consult-bar { border-bottom: var(--line); }
 
 /* Play page sections: a heading and the note under it read as one block */

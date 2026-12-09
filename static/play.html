@@ -75,11 +75,6 @@
       <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
     </section>
 
-    <!-- Play: where the analysis stands, under the goal it measures; then what the player can change -->
-    <section id="s-writing" class="hidden">
-      <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
-    </section>
-
     <!-- Play: the alignment, which can still change -->
     <section id="s-align-play" class="hidden">
       <form onsubmit="return false">
@@ -131,7 +126,7 @@
 <script>
 let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
 let openResponses = new Set();
-let themesSeen = null;  // the latest analysis the player has had on screen (kept in localStorage per group)  // agents whose response is open under their row
+let themesSeen = null, themesOn = false;  // themesOn: the themes are showing in the consultation section  // the latest analysis the player has had on screen (kept in localStorage per group)  // agents whose response is open under their row
 let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
@@ -168,7 +163,7 @@ function render() {
   show("#s-example", phase === "briefing" || phase === "writing");
   show("#start-box", phase === "briefing");
   const playing = ["goal", "briefing", "writing"].includes(phase);
-  show("#s-writing", g.status !== "setup" && g.status !== "preparing" && phase !== "goal");
+  themesOn = g.status !== "setup" && g.status !== "preparing" && phase !== "goal";
   show("#s-timeline", !!d.agents);
   show("#s-roster", !!d.agents);
   show("#s-align-play", playing);
@@ -182,7 +177,7 @@ function render() {
     $("#goal-locked").textContent = d.goal.text;
   }
   if (d.evidence) renderEvidence();
-  if (!$("#s-writing").classList.contains("hidden")) renderAnalysis();
+  if (themesOn) renderAnalysis(); else consultAside("");
   if (d.agents) { renderTimeline(); renderAgents(); }
   if (playing) renderAlignment();
   responseCounts();
@@ -359,9 +354,10 @@ function responseCounts() {
 
 function renderAnalysis() {
   const a = data.analysis;
-  $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
+  // The themes go in the black consultation section, beside the description
+  const note = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
-  setHtml("#themes", compactThemesHtml(a.themes));
+  consultAside(`<h2>Themes</h2><p class="small analysis-note">${esc(note)}</p><div class="themes">${compactThemesHtml(a.themes)}</div>`);
   noticeThemes();
 }
 
@@ -393,7 +389,7 @@ function changeHtml(d) {
 
 function themesPending() {
   const run = data?.analysis?.run;
-  return !!run && themesSeen != null && run.number > themesSeen && !$("#s-writing").classList.contains("hidden");
+  return !!run && themesSeen != null && run.number > themesSeen && themesOn;
 }
 
 function noticeThemes() {
@@ -406,7 +402,7 @@ function noticeThemes() {
   checkThemesSeen();
   const pending = themesPending();
   if (pending) {
-    $("#tl-notice").textContent = `Themes updated ${clock(run.finished_at)} ↓`;
+    $("#tl-notice").textContent = `Themes updated ${clock(run.finished_at)} ↑`;
     $("#tl-notice").title = `${run.final ? "The final analysis" : `Analysis ${run.number}`} finished at ${clock(run.finished_at)}: see the themes`;
   }
   show("#tl-notice", pending);
@@ -414,11 +410,14 @@ function noticeThemes() {
 }
 
 function checkThemesSeen() {
-  const run = data?.analysis?.run, box = $("#themes");
-  if (!run || run.number <= themesSeen || document.hidden || $("#s-writing").classList.contains("hidden")) return;
-  const r = box.getBoundingClientRect(), stripBottom = $("#s-timeline").getBoundingClientRect().bottom;
-  const visible = Math.min(r.bottom, innerHeight) - Math.max(r.top, stripBottom);
-  if (visible < Math.min(120, r.height)) return;
+  const run = data?.analysis?.run;
+  if (!run || run.number <= themesSeen || document.hidden || !themesOn) return;
+  // On screen: in the consultation section at the top of the page, or in the bar opened over it
+  const onScreen = [...document.querySelectorAll(".consult-aside")].some(el => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= Math.min(120, r.height);
+  });
+  if (!onScreen) return;
   themesSeen = run.number;
   localStorage.setItem(`themes-seen-${data.group.id}`, themesSeen);
   show("#tl-notice", false);
@@ -426,8 +425,8 @@ function checkThemesSeen() {
 }
 
 function goToThemes() {
-  const el = $("#s-writing"), stripBottom = $("#s-timeline").getBoundingClientRect().bottom;
-  scrollTo({ top: el.getBoundingClientRect().top + scrollY - stripBottom - 8, behavior: "smooth" });
+  consultShow();
+  setTimeout(checkThemesSeen, 700);  // once the section is open or scrolled into view
 }
 
 $("#tl-notice").addEventListener("click", goToThemes);

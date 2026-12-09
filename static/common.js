@@ -140,8 +140,25 @@ function consultTime(c) {
 }
 
 function consultInner(more) {
-  return `<div class="${more ? "consult-more" : ""}"><h2>Consultation</h2><p class="prose consult-context"></p></div>
+  return `<div class="consult-cols ${more ? "consult-more" : ""}"><div><h2>Consultation</h2><p class="prose consult-context"></p></div>
+      <div class="consult-aside"></div></div>
     <div class="consult-line"><p class="consult-q"></p><p class="consult-time"></p></div>`;
+}
+
+// A second column beside the description (the play page puts the themes there); empty leaves one column
+function consultAside(html) {
+  if (!consult) return;
+  for (const el of [consult.header, consult.bar]) {
+    setHtml($(".consult-aside", el), html);
+    el.classList.toggle("has-aside", !!html);
+  }
+}
+
+// Show the whole consultation section: scroll up to it if it's near, otherwise open the bar over the page
+function consultShow() {
+  if (!consult) return;
+  if (!consult.bar.hidden) consult.setOpen(true);
+  else consult.header.scrollIntoView({ behavior: "smooth" });
 }
 
 function consultation(scenario, clock) {
@@ -167,7 +184,9 @@ function consultation(scenario, clock) {
       bar.title = on ? "Close" : "Show the consultation in full";
       consult.openedAt = scrollY;
     };
-    bar.addEventListener("click", () => setOpen(!bar.classList.contains("open")));
+    consult.setOpen = setOpen;
+    // Clicking the bar opens and closes it, except clicks on things inside it (a theme to open, a link)
+    bar.addEventListener("click", e => { if (!e.target.closest(".consult-aside, a, button")) setOpen(!bar.classList.contains("open")); });
     bar.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bar.click(); } });
     addEventListener("scroll", () => { if (bar.classList.contains("open") && Math.abs(scrollY - consult.openedAt) > 8) setOpen(false); },
       { passive: true });
