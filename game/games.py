@@ -4,6 +4,10 @@ player, a bot or the GM takes. Slow work (generation, writing, analysis) is the 
 Game status: setup → preparing (personas and goals being written) → play → analysing (the final run) → results.
 A group's phase: open (unclaimed), alignment, ready (confirmed), goal, briefing (goal locked), writing (agents
 started), out (the game moved on without it). A bot's own group is pending until the GM approves it, or declined.
+A scenario group nobody claims by the end of setup is played by the house controller (the engine's).
+
+The alignment can change in setup and through play: each change is a new version. Agents still to write are
+rewritten from it (by the engine), except those whose traits the player changed: they offer an update instead.
 
 The scenario's groups are picked by players on the join page. External bots can't take those: a bot asks to join
 with its own group (name, type, stance, description), gets the group's key and its own token at once, and plays once
@@ -21,6 +25,8 @@ from .config import Config, all_mini, game_settings
 from .db import all_, js, one, run, transaction, unjs
 from .scenarios import STANCES, load_scenario
 from .timeline import day_at, resolve_events, time_of_day, write_times
+
+TRAITS = ("register", "length", "tone", "evidence_habit")  # an agent's traits the player can change
 
 ALIGNMENT_QUESTIONS = [
     "Good or evil, lawful or chaotic: where does your group sit, and why?",
@@ -232,15 +238,34 @@ def reissue_token(group_id: int) -> str:
     return token
 
 
+ALIGNMENT_PHASES = {"setup": ("alignment", "ready"), "play": ("goal", "briefing", "writing")}
+
+
 def set_alignment(group: dict, text: str, confirm: bool) -> None:
+    """Write or change the alignment: in setup (confirm says the player is done) and through play."""
     game = get_game(group["game_id"])
-    if phase(game, group) != "alignment":
-        raise GameError(409, "Alignment can only change during setup, before you confirm" +
-                        (" (and once the GM has approved your group)" if group["approval"] == "pending" else ""))
+    if phase(game, group) not in ALIGNMENT_PHASES.get(game["status"], ()):
+        raise GameError(409, "The alignment can change during setup and play, but not while your agents are being created"
+                        + (" (and only once the facilitator has approved your group)" if group["approval"] == "pending" else ""))
     text = text.strip()
     if len(text) > 4000:
         raise GameError(413, "Keep the alignment under 4,000 characters")
-    run("UPDATE groups SET alignment = ?, confirmed_at = ? WHERE id = ?", text, time.time() if confirm else None, group["id"])
+    with transaction():
+        store_alignment(group["id"], text)
+        if game["status"] == "setup" and (confirm or not group["confirmed_at"]):
+            run("UPDATE groups SET confirmed_at = ? WHERE id = ?", time.time() if confirm else None, group["id"])
+
+
+def store_alignment(group_id: int, text: str) -> bool:
+    """A new version of the alignment, if the text changed; logged. Returns whether it changed. Call in a transaction."""
+    current = one("SELECT alignment, alignment_version FROM groups WHERE id = ?", group_id)
+    if current["alignment"] == text:
+        return False
+    version, now = current["alignment_version"] + 1, time.time()
+    run("UPDATE groups SET alignment = ?, alignment_version = ?, alignment_saved_at = ? WHERE id = ?",
+        text, version, now, group_id)
+    run("INSERT INTO alignment_log (group_id, version, text, at) VALUES (?, ?, ?, ?)", group_id, version, text, now)
+    return True
 
 
 def setup_done(game: dict) -> bool:
@@ -258,19 +283,23 @@ def end_setup(game_id: int) -> bool:
         n = one("SELECT status FROM games WHERE id = ?", game_id)
         if not n or n["status"] != "setup":
             return False
+        now = time.time()
         run("UPDATE games SET status = 'preparing', setup_ends_at = MIN(COALESCE(setup_ends_at, ?), ?) WHERE id = ?",
-            time.time(), time.time(), game_id)
+            now, now, game_id)
         # Bot groups the GM didn't get to sit out
         run("UPDATE groups SET approval = 'declined' WHERE game_id = ? AND approval = 'pending'", game_id)
+        # The scenario's groups nobody picked: the house controller plays them
+        run("UPDATE groups SET house = 1, claimed_at = ?, confirmed_at = ? "
+            "WHERE game_id = ? AND claimed_at IS NULL AND approval IS NULL AND bot = 0", now, now, game_id)
     return True
 
 
-def store_preparation(group_id: int, personas: list[dict], suggestions: list[dict]) -> None:
+def store_preparation(group_id: int, personas: list[dict], suggestions: list[dict], alignment_version: int) -> None:
     with transaction():
         run("DELETE FROM agents WHERE group_id = ?", group_id)
         for i, p in enumerate(personas):
-            run("INSERT INTO agents (group_id, number, name, summary, persona) VALUES (?, ?, ?, ?, ?)",
-                group_id, i + 1, p["name"], p.get("summary", ""), js(p))
+            run("INSERT INTO agents (group_id, number, name, summary, persona, alignment_version) VALUES (?, ?, ?, ?, ?, ?)",
+                group_id, i + 1, p["name"], p.get("summary", ""), js(p), alignment_version)
         run("UPDATE groups SET suggestions = ? WHERE id = ?", js(suggestions), group_id)
 
 
@@ -315,13 +344,13 @@ def evidence_of(group_id: int, active_only: bool = False) -> list[dict]:
                 + (" AND active = 1" if active_only else "") + " ORDER BY id", group_id)
 
 
-def add_evidence(group_id: int, pieces: list[dict], source: str) -> list[int]:
+def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool) -> list[int]:
     now, ids = time.time(), []
     with transaction():
         for p in pieces:
-            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
-                      group_id, source, p["type"], p["title"], p["content"], now)
-            run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, 1, ?)", eid, now)
+            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      group_id, source, p["type"], p["title"], p["content"], int(active), now)
+            run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, ?, ?)", eid, int(active), now)
             ids.append(eid)
     return ids
 
@@ -336,7 +365,7 @@ def player_evidence(group: dict, title: str, content: str) -> int:
     if len(content) > 3000:
         raise GameError(413, "Keep evidence under 3,000 characters")
     return add_evidence(group["id"], [{"type": "player", "title": title.strip()[:200] or "Added by the player",
-                                      "content": content}], "player")[0]
+                                      "content": content}], "player", active=True)[0]
 
 
 def set_evidence_active(group: dict, evidence_id: int, active: bool) -> None:
@@ -352,6 +381,82 @@ def set_evidence_active(group: dict, evidence_id: int, active: bool) -> None:
 
 def evidence_key(group_id: int) -> str:
     return ",".join(str(e["id"]) for e in evidence_of(group_id, active_only=True))
+
+
+def example_key(group_id: int) -> str:
+    """What the example submission depends on: the active evidence, the alignment, and the first agent's persona."""
+    g = one("SELECT alignment_version FROM groups WHERE id = ?", group_id)
+    a = one("SELECT alignment_version, edited_at FROM agents WHERE group_id = ? ORDER BY number LIMIT 1", group_id)
+    persona = f"{a['alignment_version']}-{a['edited_at'] or 0}" if a else "-"
+    return f"{evidence_key(group_id)}|a{g['alignment_version']}|p{persona}"
+
+
+# ---------------------------------------------------------------- play: the player's changes to agents
+
+def editable_agent(group: dict, agent_id: int) -> dict:
+    """An agent of the group that can still be changed: play is on and it hasn't started writing."""
+    game = get_game(group["game_id"])
+    if phase(game, group) not in ("goal", "briefing", "writing"):
+        raise GameError(409, "You can change your agents during play")
+    a = one("SELECT * FROM agents WHERE id = ? AND group_id = ?", agent_id, group["id"])
+    if not a:
+        raise GameError(404, "No such agent")
+    if a["status"] not in ("waiting", "scheduled"):
+        raise GameError(409, "That agent has already written, or is writing")
+    if a["persona_pending"]:
+        raise GameError(409, "That agent is being rewritten: try again in a moment", retry_after=3)
+    a["persona"] = unjs(a["persona"])
+    return a
+
+
+def set_agent_traits(group: dict, agent_id: int, changes: dict, settings: dict) -> dict:
+    """The player changes some of an agent's four traits. They take effect at once; the engine then rewrites the rest
+    of the persona to fit (the agent waits to write until it's done). Returns the new traits."""
+    a = editable_agent(group, agent_id)
+    options = {k: list(dict.fromkeys(settings["personas"][k])) for k in TRAITS}
+    if not changes:
+        raise GameError(422, "Send at least one of " + ", ".join(options))
+    for k, v in changes.items():
+        if k not in options:
+            raise GameError(422, f"Unknown trait {k}: send any of " + ", ".join(options))
+        if v not in options[k]:
+            raise GameError(422, f"{k} must be one of: " + "; ".join(options[k]))
+    traits = {k: changes.get(k, a["persona"][k]) for k in TRAITS}
+    persona = {**a["persona"], **traits, "words": list(settings["personas"][f"{traits['length']}_words"])}
+    with transaction():
+        run("UPDATE agents SET persona = ?, persona_pending = 1, edited_at = ? WHERE id = ? AND persona_pending = 0 "
+            "AND status IN ('waiting', 'scheduled')", js(persona), time.time(), agent_id)
+        if not one("SELECT 1 FROM agents WHERE id = ? AND persona_pending = 1", agent_id):
+            raise GameError(409, "That agent can't be changed now")
+    return traits
+
+
+def start_realign(group: dict, agent_id: int) -> dict:
+    """The player asks for an edited agent to be rewritten from the current alignment, keeping its traits."""
+    a = editable_agent(group, agent_id)
+    if not a["edited_at"]:
+        raise GameError(409, "That agent follows the alignment already: only agents you've changed need updating")
+    current = one("SELECT alignment_version FROM groups WHERE id = ?", group["id"])["alignment_version"]
+    if a["alignment_version"] >= current:
+        raise GameError(409, "That agent is already up to date with your alignment")
+    run("UPDATE agents SET persona_pending = 1 WHERE id = ? AND persona_pending = 0", agent_id)
+    return {k: a["persona"][k] for k in TRAITS}
+
+
+def store_persona(agent_id: int, persona: dict, alignment_version: int, kind: str) -> bool:
+    """A rewritten persona, if the agent still hasn't started writing. Logged. Returns whether it was stored."""
+    with transaction():
+        a = one("SELECT status, persona FROM agents WHERE id = ?", agent_id)
+        ok = a and a["status"] in ("waiting", "scheduled")
+        if ok:
+            run("UPDATE agents SET name = ?, summary = ?, persona = ?, alignment_version = ?, persona_pending = 0 "
+                "WHERE id = ?", persona["name"], persona.get("summary", ""), js(persona), alignment_version, agent_id)
+            run("INSERT INTO agent_edits (agent_id, kind, traits, persona, alignment_version, at) VALUES (?, ?, ?, ?, ?, ?)",
+                agent_id, kind, js({k: persona[k] for k in TRAITS}), js(persona),
+                alignment_version, time.time())
+        else:
+            run("UPDATE agents SET persona_pending = 0 WHERE id = ?", agent_id)
+    return bool(ok)
 
 
 def start_agents(group: dict) -> int:
@@ -403,9 +508,10 @@ def store_submission(group: dict, agent_id: int, written: dict) -> int | None:
         n = one("SELECT COUNT(*) AS n FROM submissions WHERE group_id = ?", group["id"])["n"]
         if n >= game["settings"]["agents"]["group_cap"]:
             return None
-        sid = run("INSERT INTO submissions (game_id, group_id, agent_id, text, received_at, words, evidence_used, invented) "
-                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", game["id"], group["id"], agent_id, written["response"], time.time(),
-                  len(written["response"].split()), js(written["evidence_ids"]), int(written["invented"]))
+        sid = run("INSERT INTO submissions (game_id, group_id, agent_id, text, received_at, words, evidence_used, invented, "
+                  "source_found) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", game["id"], group["id"], agent_id, written["response"],
+                  time.time(), len(written["response"].split()), js(written["evidence_ids"]), int(written["invented"]),
+                  written.get("source_found", ""))
         run("UPDATE agents SET status = 'submitted' WHERE id = ?", agent_id)
     return sid
 
@@ -442,8 +548,15 @@ def lobby_view(game: dict) -> dict:
                        for t in groups_of(game["id"]) if t["approval"] in (None, "approved")]}
 
 
+def latest_details(game_id: int) -> dict[int, bool]:
+    """submission id → evidence-rich, from the latest done run."""
+    r = one("SELECT id FROM runs WHERE game_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", game_id)
+    return {d["submission_id"]: bool(d["evidence_rich"]) for d in all_("SELECT * FROM details WHERE run_id = ?", r["id"])} if r else {}
+
+
 def own_submissions(group_id: int) -> list[dict]:
     rows = all_("SELECT s.id, s.agent_id, a.name AS agent, s.text, s.received_at, s.words, s.evidence_used, s.invented, "
+                "s.source_found, "
                 "s.screened_at, s.flagged, s.screen_reason FROM submissions s LEFT JOIN agents a ON a.id = s.agent_id "
                 "WHERE s.group_id = ? ORDER BY s.received_at DESC", group_id)
     for r in rows:

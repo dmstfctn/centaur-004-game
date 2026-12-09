@@ -38,10 +38,13 @@ CREATE TABLE IF NOT EXISTS groups (
     description TEXT NOT NULL,
     token_hash TEXT UNIQUE,
     bot INTEGER NOT NULL DEFAULT 0,  -- an external bot's own group, played through the API
+    house INTEGER NOT NULL DEFAULT 0,  -- a scenario group nobody claimed, played by the house controller
     approval TEXT,                   -- bot groups: pending, approved or declined by the GM; NULL for the scenario's
     requested_at REAL,               -- bot groups: when the bot asked to join
     claimed_at REAL,                 -- picked by a player, or a bot group approved: it plays
     alignment TEXT NOT NULL DEFAULT '',
+    alignment_version INTEGER NOT NULL DEFAULT 0,  -- goes up each time the alignment text changes
+    alignment_saved_at REAL,         -- the last change, for debouncing persona rewrites
     confirmed_at REAL,               -- the player confirmed their alignment
     suggestions TEXT NOT NULL DEFAULT '[]',  -- [{"goal", "themes", "evidence": [...] or null}]
     goal TEXT,
@@ -62,9 +65,31 @@ CREATE TABLE IF NOT EXISTS agents (
     persona TEXT NOT NULL,           -- the full persona (JSON)
     status TEXT NOT NULL DEFAULT 'waiting',  -- waiting, scheduled, writing, submitted, failed, stopped
     write_at REAL,
-    error TEXT
+    error TEXT,
+    alignment_version INTEGER NOT NULL DEFAULT 0,  -- the group's alignment the persona was written from
+    edited_at REAL,                  -- the player last changed this agent's traits
+    persona_pending INTEGER NOT NULL DEFAULT 0     -- the persona is being rewritten; the agent waits to write
 );
 CREATE INDEX IF NOT EXISTS agents_due ON agents(status, write_at);
+
+-- Every version of each group's alignment text, for research
+CREATE TABLE IF NOT EXISTS alignment_log (
+    group_id INTEGER NOT NULL REFERENCES groups(id),
+    version INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    at REAL NOT NULL
+);
+
+-- Every change to an agent's persona after it was first made: the player's trait edits ("traits"), the player's
+-- "update for new alignment" ("realign"), and rewrites when the alignment changed ("alignment")
+CREATE TABLE IF NOT EXISTS agent_edits (
+    agent_id INTEGER NOT NULL REFERENCES agents(id),
+    kind TEXT NOT NULL,
+    traits TEXT NOT NULL,            -- register, length, tone, evidence habit after the change (JSON)
+    persona TEXT,                    -- the persona written for it (JSON), once done
+    alignment_version INTEGER NOT NULL,
+    at REAL NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS evidence (
     id INTEGER PRIMARY KEY,
@@ -112,6 +137,7 @@ CREATE TABLE IF NOT EXISTS submissions (
     words INTEGER NOT NULL,
     evidence_used TEXT NOT NULL DEFAULT '[]',  -- evidence ids the agent says it used
     invented INTEGER NOT NULL DEFAULT 0,       -- the agent says it brought evidence of its own
+    source_found TEXT NOT NULL DEFAULT '',     -- the source it says it found by following up a rumour
     embedding BLOB,
     screened_at REAL,
     screen_model TEXT,
@@ -227,7 +253,26 @@ def connect(path: Path) -> sqlite3.Connection:
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA busy_timeout = 10000")
     con.executescript(SCHEMA)
+    migrate(con)
     return con
+
+
+# Columns added since a database may have been made: (table, column, definition)
+ADDED_COLUMNS = [
+    ("groups", "house", "INTEGER NOT NULL DEFAULT 0"),
+    ("groups", "alignment_version", "INTEGER NOT NULL DEFAULT 0"),
+    ("groups", "alignment_saved_at", "REAL"),
+    ("agents", "alignment_version", "INTEGER NOT NULL DEFAULT 0"),
+    ("agents", "edited_at", "REAL"),
+    ("agents", "persona_pending", "INTEGER NOT NULL DEFAULT 0"),
+    ("submissions", "source_found", "TEXT NOT NULL DEFAULT ''"),
+]
+
+
+def migrate(con: sqlite3.Connection) -> None:
+    for table, column, ddl in ADDED_COLUMNS:
+        if column not in {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 _local = threading.local()

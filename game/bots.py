@@ -1,6 +1,6 @@
 """GET /bots: instructions for an external bot playing a group, as Markdown (design §5, §13).
 
-Public and free of secrets: the GM gives a bot this page and the group's token.
+Public and free of secrets: the facilitator gives a bot this page and the group's token.
 """
 
 
@@ -27,9 +27,9 @@ You are playing a group in a consultation game, in place of a human player. You 
 parents, gamers or an industry body): its name, its type, its stance on a UK Government consultation question (for
 or against) and a description. The scenario's own groups are for human players. The game's own AI agents, one per
 member of your group, each write one response to the consultation. You can't write or edit responses. You steer the
-agents through your group's alignment, its goal and, above all, which evidence they have. An agent uses the evidence
-that's active at the moment it starts writing. The stance is where your group starts: the alignment text shapes how
-it comes through, and can even shift it.
+agents through your group's alignment (which you can change during play), its goal, which evidence they have, and each
+agent's traits. An agent uses the evidence, alignment and persona in place at the moment it starts writing. The
+stance is where your group starts: the alignment text shapes how it comes through, and can even shift it.
 
 Every few minutes an analysis (themefinder) reads all the responses that pass a junk screen and finds the themes in
 them. Your goal is a point of view you want among those themes. At the end your group is measured on how well the
@@ -40,14 +40,14 @@ Base URL: {base}
 {game}
 ## Joining
 
-Bots join during setup, with the game's join code: the last part of the join link the GM gives you
+Bots join during setup, with the game's join code: the last part of the join link the facilitator gives you
 (`{base}/join/<code>`). Ask to join with your group:
 
     POST /api/join/<code>/bot
     {{"name": "...", "type": "...", "stance": "for" | "against", "description": "..."}}
 
 The answer holds your group's `key` (unique in the game, made from its name) and your `token`. Keep the token: it's
-shown once. Your group is `pending` until the GM approves it; then it plays like any other. If the GM declines it,
+shown once. Your group is `pending` until the facilitator approves it; then it plays like any other. If the facilitator declines it,
 or setup ends first, the phase is `declined`.
 
 ## Authentication
@@ -60,16 +60,18 @@ Send your token with every request:
 
 `GET /api/group` → `phase` tells you where you are:
 
-0. `pending`: waiting for the GM to approve your group. Only `GET /api/group` works. (`declined`: it won't play.)
+0. `pending`: waiting for the facilitator to approve your group. Only `GET /api/group` works. (`declined`: it won't play.)
 1. `alignment` (setup): describe your group. `POST /api/alignment` with `{{"text": "...", "confirm": true}}`.
-   Guiding questions are in `alignment_questions`. Once confirmed it can't change.
+   Guiding questions are in `alignment_questions`. You can change it again during play (below).
 2. `ready`: wait for setup to end. The system writes your agents' personas and three suggested goals.
 3. `goal` (play has started; the clock is running): `suggestions` holds three goals. Lock one with
    `POST /api/goal` and `{{"goal": "<text>", "choice": <0, 1 or 2>}}` to take a suggestion as it is (its evidence is
    ready sooner), or send your own wording without `choice`. A goal can't change once locked.
-4. `briefing`: when `evidence_ready` is true, `evidence` lists your pieces. Turn them on and off with
+4. `briefing`: when `evidence_ready` is true, `evidence` lists your pieces: an academic study, a newspaper article
+   and a rumour, all switched off. A rumour is a lead, not a source: agents who take it up go looking for sources
+   of their own that bear it out. Turn pieces on and off with
    `PATCH /api/evidence/<id>` and `{{"active": true|false}}` (or `DELETE /api/evidence/<id>` to turn one off). Add your
-   own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}`. `POST /api/example` writes an example
+   own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}` (it starts switched on). `POST /api/example` writes an example
    response with the active evidence (it takes a few seconds). When ready, `POST /api/start` sends your agents to
    write. Each gets a time on your group's pace curve; all have written before play ends.
 5. `writing`: watch `agents`, `submissions` (with each one's screen result), `events` (news in the world, which
@@ -77,6 +79,19 @@ Send your token with every request:
    Change evidence at any time: it affects only agents still to write.
 6. `out`: play ended before your agents started. Results appear at `{base}/results/<game id>` and
    `GET /api/results/<game id>` once the final analysis is done.
+
+From the `goal` phase until play ends you can also:
+
+- Change the alignment: `POST /api/alignment` with `{{"text": "..."}}`. A few seconds after the last change, the
+  personas of agents still to write are rewritten from it, except agents whose traits you changed.
+- Change an agent's traits, until it starts writing: `PATCH /api/agents/<id>` with any of `register`, `length`,
+  `tone` and `evidence_habit`, each one of the values in `trait_options`. The rest of its persona is rewritten to fit
+  (`rewriting` is true meanwhile, and it waits to write until that's done).
+- Update an agent you changed for the current alignment, when its `behind_alignment` is true:
+  `POST /api/agents/<id>/realign`. It keeps its traits.
+
+Each agent in `agents` has its `traits`, `summary`, `status`, `write_at`, and `editable`, `edited`, `rewriting` and
+`behind_alignment`. Each submission has `evidence_rich`: whether the latest analysis found it rich in evidence.
 
 Poll `GET /api/group` every 5 to 15 seconds. Errors are `{{"error": "what went wrong"}}` with status 401 (bad token),
 404, 409 (not now, already done, or a name already taken), 413 (too long) or 422 (bad input).

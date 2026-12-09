@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GM</title>
+<title>Facilitator</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="dark">
 <main>
   <form class="card hidden" id="login" onsubmit="return false">
-    <h1 style="margin-top:0">Game master</h1>
+    <h1 style="margin-top:0">Facilitator</h1>
     <label for="password">Admin password</label><input type="password" id="password" autocomplete="current-password">
     <div class="row" style="margin-top:10px"><button type="submit" id="login-btn">Log in</button><span class="msg bad" id="login-msg"></span></div>
   </form>
 
   <div id="app" class="hidden">
-    <nav><strong>Game master</strong><span class="grow"></span>
+    <nav><strong>Facilitator</strong><span class="grow"></span>
       <label for="game-select" style="margin:0">Game</label><select id="game-select" style="width:auto"></select>
       <button type="button" class="secondary" id="logout">Log out</button></nav>
     <p class="msg bad" id="error"></p>
@@ -63,7 +63,7 @@
       </table>
       <pre class="hidden" id="token-out"></pre>
 
-      <h2>Scores <span class="muted small">(GM only until the results)</span></h2>
+      <h2>Scores</h2>
       <table>
         <thead><tr><th>Group</th><th class="num">Goal satisfaction</th><th class="num">Share in themes</th><th class="num">Analysed / submitted</th><th class="num">Evidence-rich</th></tr></thead>
         <tbody id="metrics"></tbody>
@@ -146,8 +146,8 @@ function render() {
     const agents = Object.entries(t.agents).map(([k, n]) => `${n} ${k}`).join(", ") || "–";
     const buttons = t.approval === "pending" && g.status === "setup"
       ? `<button type="button" data-decide="approve" data-group="${t.id}">Approve</button> <button type="button" class="secondary" data-decide="decline" data-group="${t.id}">Decline</button>`
-      : t.claimed_at ? `<button type="button" class="secondary" data-reissue="${t.id}" data-bot="${t.bot}">${t.bot ? "New token" : "New link"}</button>` : "";
-    return `<tr id="group-${t.id}"><td><strong>${esc(t.name)}</strong> ${t.bot ? '<span class="pill">bot</span>' : ""}<br><span class="muted small">${esc(t.key)} · ${esc(t.type)} · ${esc(stanceText(t.stance))}</span>
+      : t.claimed_at && !t.house ? `<button type="button" class="secondary" data-reissue="${t.id}" data-bot="${t.bot}">${t.bot ? "New token" : "New link"}</button>` : "";
+    return `<tr id="group-${t.id}"><td><strong>${esc(t.name)}</strong> ${t.bot ? '<span class="pill">bot</span>' : ""}${t.house ? '<span class="pill">house</span>' : ""}<br><span class="muted small">${esc(t.key)} · ${esc(t.type)} · ${esc(stanceText(t.stance))}</span>
         ${t.bot ? `<details><summary class="small">Description</summary><p class="small prose">${esc(t.description)}</p></details>` : ""}
         ${t.alignment ? `<details><summary class="small">Alignment</summary><p class="small prose">${esc(t.alignment)}</p></details>` : ""}</td>
       <td>${esc(t.phase)}</td><td class="small">${esc(agents)}</td><td class="num">${t.submitted}${t.pending ? ` <span class="muted small">(${t.pending} unscreened)</span>` : ""}</td>

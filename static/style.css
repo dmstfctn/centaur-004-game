@@ -1,14 +1,17 @@
-/* Plain on purpose: default text colour on white, the default serif, default sizes, browser-default controls.
-   Areas are separated by 1px solid black. Only layout lives here. See /styleguide for every element and module. */
+/* Plain on purpose: black on white, the default serif, default sizes, browser-default controls. Areas are separated
+   by 1px solid lines. Only layout lives here. See /styleguide for every element and module.
+   The facilitator's pages and the results (<body class="dark">) are the same, white on black. */
 
-:root { color-scheme: light; --line: 1px solid #000; }
+:root { color-scheme: light; --fg: #000; --bg: #fff; --line: 1px solid var(--fg); }
 * { box-sizing: border-box; }
-body { margin: 0; background: #fff; font-family: Times, "Times New Roman", serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: Times, "Times New Roman", serif; }
+body.dark { color-scheme: dark; --fg: #fff; --bg: #000; --line: 1px solid var(--fg); }
+body.dark a { color: var(--fg); }
 main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
 
 /* Areas */
 .card { border: var(--line); padding: 14px 16px; margin: 10px 0; }
-.question { border-left: var(--line); padding-left: 12px; margin: 10px 0; }
+.question { border-left: 3px solid var(--fg); padding-left: 12px; margin: 10px 0; font-weight: bold; font-size: 1.2em; }
 pre { border: var(--line); padding: 10px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
 .log { max-height: 260px; overflow-y: auto; white-space: pre; word-break: normal; }
 .prose { white-space: pre-wrap; }
@@ -33,7 +36,7 @@ nav { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
 /* Forms */
 label { display: block; margin: 8px 0 3px; }
 input[type=text], input[type=password], input[type=number], textarea, select { width: 100%; }
-textarea { min-height: 160px; resize: vertical; }
+textarea { min-height: 160px; resize: vertical; font-family: inherit; font-size: inherit; }
 .msg { margin: 8px 0; min-height: 1.4em; }
 .msg.bad:not(:empty)::before { content: "Error: "; }
 
@@ -46,27 +49,47 @@ textarea { min-height: 160px; resize: vertical; }
 .evidence { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: var(--line); }
 .evidence > input { margin-top: 4px; }
 .evidence .content { grid-column: 2; }
-.evidence.off .content { text-decoration: line-through; }
+.evidence.off .content { opacity: .75; }
 
 /* Tables */
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: var(--line); vertical-align: top; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.clickable { cursor: pointer; } tr.clickable:hover td { text-decoration: underline; }
-tr.selected { outline: 2px solid #000; }
+tr.selected { outline: 2px solid var(--fg); }
 
 /* Themes: share bar and sparkline */
 .theme { display: grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: var(--line); }
 .theme .desc { grid-column: 1 / -1; }
 .bar { height: 8px; border: var(--line); }
-.bar > div { height: 100%; background: #000; }
+.bar > div { height: 100%; background: var(--fg); }
 .spark { width: 120px; height: 28px; }
-.spark polyline { fill: none; stroke: #000; stroke-width: 1; }
-.spark circle { fill: #000; }
+.spark polyline { fill: none; stroke: var(--fg); stroke-width: 1; }
+.spark circle { fill: var(--fg); }
 
 /* Timeline of world events */
 .events { list-style: none; padding: 0; margin: 0; }
 .events li { padding: 6px 0; border-bottom: var(--line); }
+
+/* The agent timeline: game days left to right, a window of days at a time, scrolling across the consultation.
+   Each agent is a square at its writing time: hollow still to write, half filled writing, filled submitted, striped
+   set aside by the screen, dashed while being rewritten. Events hang from the top as small triangles. */
+.timeline { position: relative; overflow-x: auto; overflow-y: hidden; border: var(--line); }
+.timeline .track { position: relative; }
+.tl-day { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--fg); padding-left: 3px; font-size: small; }
+.tl-now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--fg); }
+.tl-now span { position: absolute; bottom: 0; left: 3px; font-size: small; white-space: nowrap; background: var(--bg); }
+.tl-event { position: absolute; top: 18px; width: 0; height: 0; padding: 0; margin-left: -6px; cursor: pointer;
+  border: 6px solid transparent; border-top: 9px solid var(--fg); border-bottom: 0; background: none; }
+.tl-agent { position: absolute; width: 11px; height: 11px; padding: 0; margin-left: -5px; cursor: pointer;
+  border: 1px solid var(--fg); background: var(--bg); }
+.tl-agent.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
+.tl-agent.submitted { background: var(--fg); }
+.tl-agent.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
+.tl-agent.rewriting { border-style: dashed; }
+.tl-agent.selected, .tl-event.selected { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: middle; }
+.roster select { width: auto; max-width: 100%; }
 
 /* Results: one card per group, small charts of each metric across runs */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 20px; }

@@ -243,7 +243,26 @@ def remove_evidence(evidence_id: int, group: dict = Depends(the_group)):
 async def example(group: dict = Depends(the_group)):
     if not group["goal_locked_at"]:
         raise GameError(409, "Choose a goal first")
-    return {"text": await engine.example(G.get_group(group["id"])), "evidence_key": G.evidence_key(group["id"])}
+    return {"text": await engine.example(G.get_group(group["id"])), "example_key": G.example_key(group["id"])}
+
+
+@app.patch("/api/agents/{agent_id}")
+async def agent_traits(agent_id: int, request: Request, group: dict = Depends(the_group)):
+    """Change an agent's traits (any of register, length, tone, evidence_habit), until it starts writing. The rest of
+    its persona is rewritten to fit, in the background: the agent shows `rewriting` until it's done."""
+    data = await body(request)
+    g = G.get_game(group["game_id"])
+    traits = G.set_agent_traits(group, agent_id, data, g["settings"])
+    engine.rewrite_agent(g, group["id"], agent_id, "traits")
+    return {"traits": traits, "rewriting": True}
+
+
+@app.post("/api/agents/{agent_id}/realign")
+async def agent_realign(agent_id: int, group: dict = Depends(the_group)):
+    """Rewrite an agent the player changed from the current alignment, keeping its traits."""
+    traits = G.start_realign(group, agent_id)
+    engine.rewrite_agent(G.get_game(group["game_id"]), group["id"], agent_id, "realign")
+    return {"traits": traits, "rewriting": True}
 
 
 @app.post("/api/start")
@@ -293,7 +312,7 @@ def export_zip(game_id: int, request: Request):
 
 def admin(request: Request) -> None:
     if not is_admin(request):
-        raise GameError(401, "Log in as GM")
+        raise GameError(401, "Log in as the facilitator")
 
 
 @app.post("/api/admin/login")

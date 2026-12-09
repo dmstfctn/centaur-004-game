@@ -38,7 +38,7 @@
         <button type="button" id="confirm-alignment">Confirm: I'm done</button>
         <span class="msg" id="alignment-msg"></span>
       </div>
-      <p class="muted small">Once you confirm, the alignment can't change. Setup ends when everyone has confirmed or the time runs out.</p>
+      <p class="muted small">Setup ends when everyone has confirmed or the time runs out. You can keep changing your alignment during play: your members still to write will change with it.</p>
     </form>
   </section>
 
@@ -65,6 +65,22 @@
       <p class="muted small" id="goal-themes"></p></div>
   </section>
 
+  <!-- Play: the agent timeline, with the roster beneath it -->
+  <section id="s-timeline" class="hidden">
+    <div class="row"><h2 class="grow">Timeline</h2><button type="button" class="secondary hidden" id="tl-follow">Back to now</button></div>
+    <p class="muted small">The consultation's days, <span id="tl-window">10</span> at a time: scroll to see the rest. Each square is one of your agents, at the time it writes:
+      <span class="tl-key"></span> to write, <span class="tl-key" style="background:var(--fg)"></span> submitted,
+      <span class="tl-key" style="background:repeating-linear-gradient(45deg,var(--fg) 0 2px,var(--bg) 2px 4px)"></span> set aside by the screen. Triangles are news. Select one for more.</p>
+    <div class="timeline" id="timeline"></div>
+    <p class="small" id="tl-detail"></p>
+    <details class="card roster" id="roster">
+      <summary id="roster-summary">Your agents</summary>
+      <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
+      <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Writes</th></tr></thead><tbody id="agents"></tbody></table>
+      <p class="msg" id="agents-msg"></p>
+    </details>
+  </section>
+
   <!-- Play: the analysis and the news, once agents are writing -->
   <section id="s-writing" class="hidden">
     <div class="cols">
@@ -76,7 +92,7 @@
   <!-- Briefing and play: evidence and the example submission -->
   <section id="s-evidence" class="hidden">
     <h2>Evidence</h2>
-    <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write.</p>
+    <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
     <div id="evidence"></div>
     <details class="card" id="add-evidence">
       <summary>Add your own evidence</summary>
@@ -93,11 +109,21 @@
     </div>
   </section>
 
-  <!-- Play: the agents and what they wrote -->
+  <!-- Play: the alignment, which can still change -->
+  <section id="s-align-play" class="hidden">
+    <h2>Your alignment</h2>
+    <form class="card" onsubmit="return false">
+      <label for="alignment-play">Your group, in your words <span class="muted small" id="align-version"></span></label>
+      <textarea id="alignment-play"></textarea>
+      <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Save the alignment</button><span class="msg" id="align-play-msg"></span></div>
+      <p class="muted small">Saving rewrites your agents still to write, apart from those whose traits you've changed. Your goal and evidence stay as they are.</p>
+    </form>
+  </section>
+
+  <!-- Play: what the agents wrote -->
   <section id="s-agents" class="hidden">
-    <h2>Your agents</h2>
-    <table><thead><tr><th class="num">#</th><th>Member</th><th>Status</th></tr></thead><tbody id="agents"></tbody></table>
     <h2>Your responses</h2>
+    <p class="muted small">"Evidence rich" marks a response the latest analysis found rich in evidence.</p>
     <div id="submissions"></div>
   </section>
 
@@ -108,14 +134,16 @@
 <script src="/static/idiomorph.js"></script>
 <script src="/static/common.js"></script>
 <script>
-let data = null, evidenceEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
+let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
+let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
 async function load() {
-  const edits = evidenceEdits;
+  const edits = evidenceEdits, agentsBefore = agentEdits;
   try {
     data = await api("/api/group");
     data.stale_evidence = edits !== evidenceEdits;  // asked for before a toggle was saved: don't undo it on screen
+    data.stale_agents = agentsBefore !== agentEdits;
     syncClock(data.game.clock.now);
     $("#error").textContent = "";
   } catch (e) {
@@ -140,12 +168,15 @@ function render() {
   show("#s-goal-locked", !!d.goal);
   show("#s-evidence", phase === "briefing" || phase === "writing");
   show("#start-box", phase === "briefing");
+  const playing = ["goal", "briefing", "writing"].includes(phase);
   show("#s-writing", g.status !== "setup" && g.status !== "preparing" && phase !== "goal");
+  show("#s-timeline", !!d.agents);
+  show("#s-align-play", playing);
   show("#s-agents", phase === "writing");
   show("#s-out", phase === "out");
 
   if (phase === "ready") {
-    $("#ready-text").textContent = g.status === "setup" ? "Confirmed. Setup ends when every player has confirmed or the time runs out."
+    $("#ready-text").textContent = g.status === "setup" ? "Confirmed. Setup ends when every player has confirmed or the time runs out. You can change your alignment again once play starts."
       : "Setup is over. Your group's members are being created and your goals suggested: play starts in a moment.";
   }
   if (d.goal) {
@@ -154,9 +185,120 @@ function render() {
   }
   if (d.evidence) renderEvidence();
   if (!$("#s-writing").classList.contains("hidden")) renderAnalysis();
-  if (d.agents) renderAgents();
+  if (d.agents) { renderTimeline(); renderAgents(); }
+  if (playing) renderAlignment();
   stats();
 }
+
+// ---------------------------------------------------------------- the agent timeline
+
+function dayOf(t) {
+  const c = data.game.clock;
+  return (t - c.play_started_at) / (c.play_ends_at - c.play_started_at) * c.days;
+}
+
+function agentState(a) {
+  const sub = data.submissions.find(s => s.agent_id === a.id);
+  if (a.rewriting) return "rewriting";
+  if (sub && (sub.screen === "set aside" || sub.screen === "flagged")) return "aside";
+  return a.status === "submitted" ? "submitted" : a.status === "writing" ? "writing" : "waiting";
+}
+
+function writesText(a) {
+  if (a.status === "scheduled") return `writes ${clockSec(a.write_at)}, day ${Math.floor(dayOf(a.write_at))}`;
+  if (a.status === "waiting") return "waits for you to start your agents";
+  return a.status;
+}
+
+function renderTimeline() {
+  const d = data, c = d.game.clock, box = $("#timeline");
+  if (!c.play_started_at) return;
+  const win = Math.min(d.timeline_window_days, c.days);
+  $("#tl-window").textContent = win;
+  const perDay = box.clientWidth / win, width = c.days * perDay;
+  const x = day => Math.max(0, Math.min(width, day * perDay));
+  // Agents in lanes, so close ones don't overlap
+  const placed = d.agents.filter(a => a.write_at).map(a => ({ a, x: x(dayOf(a.write_at)) })).sort((p, q) => p.x - q.x);
+  const laneEnds = [];
+  for (const p of placed) {
+    let lane = laneEnds.findIndex(end => end < p.x - 13);
+    if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
+    laneEnds[lane] = p.x;
+    p.lane = lane;
+  }
+  const top = 36, height = top + Math.max(laneEnds.length, 3) * 15 + 22;
+  const days = Array.from({ length: Math.floor(c.days) + 1 }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i}</div>`).join("");
+  const events = d.events.map((e, i) => `<button type="button" class="tl-event ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
+      style="left:${x(e.day)}px" aria-label="Day ${Math.round(e.day)}: ${esc(e.title)}" title="Day ${Math.round(e.day)}: ${esc(e.title)}"></button>`).join("");
+  const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
+      data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 15}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
+      title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
+  const nowX = x(gameDay(c));
+  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}
+      <div class="tl-now" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>`);
+  if (!placed.length && !d.events.length && d.phase !== "writing") $("#tl-detail").textContent = "Your agents appear here, at the times they'll write, once you start them.";
+  else renderSelection();
+  if (follow) scrollToNow();
+  $("#roster-summary").textContent = `Your agents (${d.agents.length}): show or hide the list`;
+}
+
+function scrollToNow() {
+  const box = $("#timeline"), now = $("#tl-now");
+  if (!now) return;
+  autoScroll = Math.max(0, now.offsetLeft - box.clientWidth * 0.3);
+  box.scrollLeft = autoScroll;
+}
+
+function moveNow() {  // every second: the now line, and the view with it
+  const c = data?.game.clock, now = $("#tl-now");
+  if (!c?.play_started_at || !now) return;
+  const box = $("#timeline"), perDay = box.clientWidth / Math.min(data.timeline_window_days, c.days);
+  now.style.left = gameDay(c) * perDay + "px";
+  if (follow) scrollToNow();
+}
+
+function renderSelection() {
+  const d = data, el = $("#tl-detail");
+  if (!selected) { el.textContent = ""; return; }
+  if (selected[0] === "e") {
+    const e = d.events[+selected.slice(1)];
+    if (e) { el.innerHTML = `<strong>Day ${Math.round(e.day)}: ${esc(e.title)}</strong>. ${esc(e.text)}`; return; }
+  } else {
+    const a = d.agents.find(a => "a" + a.id === selected);
+    if (a) {
+      el.innerHTML = `<strong>${a.number}. ${esc(a.name)}</strong>: ${esc(a.summary)} <span class="muted">(${esc(Object.values(a.traits).join(", "))}; ${esc(a.rewriting ? "being rewritten" : writesText(a))})</span>`;
+      return;
+    }
+  }
+  el.textContent = "";
+}
+
+$("#timeline").addEventListener("scroll", () => {
+  if (autoScroll != null && Math.abs($("#timeline").scrollLeft - autoScroll) > 2) { follow = false; show("#tl-follow", true); }
+});
+$("#tl-follow").addEventListener("click", () => { follow = true; show("#tl-follow", false); scrollToNow(); });
+$("#timeline").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-sel]");
+  if (!b) return;
+  selected = selected === b.dataset.sel ? null : b.dataset.sel;
+  renderTimeline();
+});
+window.addEventListener("resize", () => data?.agents && renderTimeline());
+
+// ---------------------------------------------------------------- the alignment during play
+
+function renderAlignment() {
+  const d = data;
+  $("#align-version").textContent = d.group.alignment_version > 1 ? `(version ${d.group.alignment_version})` : "";
+  if (!alignDirty && document.activeElement !== $("#alignment-play")) $("#alignment-play").value = d.group.alignment || "";
+}
+
+$("#alignment-play").addEventListener("input", () => { alignDirty = true; });
+$("#save-align-play").addEventListener("click", () => act(async () => {
+  await api("/api/alignment", { method: "POST", body: { text: $("#alignment-play").value } });
+  alignDirty = false;
+  $("#align-play-msg").className = "msg ok"; $("#align-play-msg").textContent = "Saved. Your agents still to write are being updated.";
+}, "#align-play-msg"));
 
 function enterPhase(phase) {
   shownPhase = phase;
@@ -211,7 +353,7 @@ function renderEvidence() {
         <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
         <span class="content">${esc(e.content)}</span></label>`).join(""));
   }
-  const key = d.evidence.filter(e => e.active).map(e => e.id).join(",");
+  const key = d.example_key;
   if (d.example && key === exampleKey) return;
   if (d.example) { $("#example").textContent = d.example; exampleKey = key; return; }
   if (key !== exampleKey) {
@@ -227,21 +369,34 @@ async function fetchExample() {
   exampleBusy = true;
   try {
     const r = await api("/api/example", { method: "POST" });
-    if (r.evidence_key === exampleKey) $("#example").textContent = r.text;
+    if (r.example_key === exampleKey) $("#example").textContent = r.text;
   } catch (e) { $("#example").textContent = "Couldn't write an example: " + e.message; }
   exampleBusy = false;
 }
 
+// How a trait reads in the table: "often cites evidence" is just "often" under "Cites evidence?"
+const traitLabel = (k, v) => k === "evidence_habit" ? String(v).replace(/\s*cites evidence$/, "") : v;
+
+function traitCell(a, k) {
+  if (!a.editable) return `<td class="small">${esc(traitLabel(k, a.traits[k]))}</td>`;
+  return `<td><select data-agent="${a.id}" data-trait="${k}" aria-label="${esc(k.replace("_", " "))} of ${esc(a.name)}">${data.trait_options[k].map(v =>
+    `<option value="${esc(v)}" ${v === a.traits[k] ? "selected" : ""}>${esc(traitLabel(k, v))}</option>`).join("")}</select></td>`;
+}
+
 function renderAgents() {
   const d = data;
-  const label = a => a.status === "scheduled" ? `writes at ${clockSec(a.write_at)}` : a.status;
-  setHtml("#agents", d.agents.map(a => `<tr><td class="num">${a.number}</td>
-      <td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td><td>${esc(label(a))}</td></tr>`).join(""));
+  if (!d.stale_agents) {
+    setHtml("#agents", d.agents.map(a => `<tr id="agent-${a.id}"><td class="num">${a.number}</td>
+        <td>${esc(a.name)}${a.edited ? ' <span class="pill">changed</span>' : ""}${a.rewriting ? ' <span class="pill">rewriting…</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span>
+        ${a.behind_alignment && a.editable ? `<br><button type="button" class="secondary" data-realign="${a.id}">Update for new alignment</button>` : ""}</td>
+        ${["register", "length", "tone", "evidence_habit"].map(k => traitCell(a, k)).join("")}
+        <td class="small">${a.status === "submitted" ? '<span aria-label="submitted" title="submitted">✅</span>' : esc(a.rewriting ? "after rewriting" : writesText(a))}</td></tr>`).join(""));
+  }
   const titles = Object.fromEntries((d.evidence || []).map(e => [e.id, e.title]));
   setHtml("#submissions", d.submissions.length ? d.submissions.map(s => `<details class="card" id="sub-${s.id}">
-      <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span></summary>
+      <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span>${s.evidence_rich ? ' <span class="pill">evidence rich</span>' : ""}</summary>
       ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
-      ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? ["evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
+      ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? [s.source_found ? "a source of its own, followed up from a rumour: " + s.source_found : "evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
       <p class="prose">${esc(s.text)}</p></details>`).join("") : '<p class="muted">None yet.</p>');
 }
 
@@ -256,7 +411,6 @@ $("#save-alignment").addEventListener("click", () => act(async () => {
 }, "#alignment-msg"));
 
 $("#confirm-alignment").addEventListener("click", () => {
-  if (!confirm("Confirm your alignment? It can't change after this.")) return;
   act(() => api("/api/alignment", { method: "POST", body: { text: $("#alignment").value, confirm: true } }), "#alignment-msg");
 });
 
@@ -281,6 +435,20 @@ $("#evidence").addEventListener("change", ev => {
   act(() => api(`/api/evidence/${box.dataset.ev}`, { method: "PATCH", body: { active: box.checked } }), "#ev-msg");
 });
 
+$("#agents").addEventListener("change", ev => {
+  const sel = ev.target.closest("select[data-agent]");
+  if (!sel) return;
+  agentEdits++;
+  act(() => api(`/api/agents/${sel.dataset.agent}`, { method: "PATCH", body: { [sel.dataset.trait]: sel.value } }), "#agents-msg");
+});
+
+$("#agents").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-realign]");
+  if (!b) return;
+  agentEdits++;
+  act(() => api(`/api/agents/${b.dataset.realign}/realign`, { method: "POST" }), "#agents-msg");
+});
+
 $("#ev-add").addEventListener("click", () => act(async () => {
   await api("/api/evidence", { method: "POST", body: { title: $("#ev-title").value, content: $("#ev-content").value } });
   $("#ev-title").value = ""; $("#ev-content").value = "";
@@ -293,7 +461,7 @@ $("#start").addEventListener("click", () => {
 
 load();
 setInterval(load, 3000);
-setInterval(() => data && stats(), 1000);
+setInterval(() => { if (data) { stats(); moveNow(); } }, 1000);
 </script>
 </body>
 </html>

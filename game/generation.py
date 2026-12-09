@@ -43,7 +43,7 @@ Create {n} different members of this group, one for each SLOT below. Each slot f
 
 SLOTS:
 {slots}
-
+{avoid}
 For each slot return: the slot number, a name, an age that fits the group, an occupation or circumstance, where in the UK they live, how the issue touches their life (one or two sentences), the one point they most want to make (different for every member: between them, the members should cover many different arguments, not the same few), and a one-line summary of who they are (under 15 words)."""
 
 
@@ -62,6 +62,20 @@ class Personas(BaseModel):
     members: list[Persona]
 
 
+TRAITS = ("register", "length", "tone", "evidence_habit")
+
+
+def with_words(traits: dict, settings: dict) -> dict:
+    """The four traits plus the word range their length gives."""
+    low, high = settings["personas"][f"{traits['length']}_words"]
+    return {**{k: traits[k] for k in TRAITS}, "words": [low, high]}
+
+
+def trait_options(settings: dict) -> dict:
+    """What a player may choose for each trait: the values in settings["personas"], each once, in order."""
+    return {k: list(dict.fromkeys(settings["personas"][k])) for k in TRAITS}
+
+
 def draw_traits(n: int, settings: dict, rng: random.Random) -> list[dict]:
     """The traits the system fixes for each agent, spread evenly over each list in settings["personas"]."""
     p = settings["personas"]
@@ -74,30 +88,31 @@ def draw_traits(n: int, settings: dict, rng: random.Random) -> list[dict]:
             out += batch
         return out[:n]
 
-    columns = {k: spread(p[k]) for k in ("register", "length", "tone", "evidence_habit")}
-    traits = []
-    for i in range(n):
-        t = {k: columns[k][i] for k in columns}
-        low, high = p[f"{t['length']}_words"]
-        t["words"] = [low, high]
-        traits.append(t)
-    return traits
+    columns = {k: spread(p[k]) for k in TRAITS}
+    return [with_words({k: columns[k][i] for k in columns}, settings) for i in range(n)]
 
 
 async def make_personas(ai: AI, scenario: dict, group: dict, settings: dict, rng: random.Random) -> list[dict]:
     """One persona per agent: drawn traits plus what the model fills in."""
-    n = settings["agents"]["per_group"]
-    traits = draw_traits(n, settings, rng)
+    return await fill_personas(ai, scenario, group, draw_traits(settings["agents"]["per_group"], settings, rng))
+
+
+async def fill_personas(ai: AI, scenario: dict, group: dict, traits: list[dict], avoid: list[str] | None = None) -> list[dict]:
+    """A persona for each set of traits, which it keeps: the model writes the rest from the group as it stands (with its
+    current alignment). `avoid`: points other members of the group already make, so new members make others."""
+    avoid_text = ("\nOther members of the group, not in the slots, already make these points; give these members "
+                  "different ones:\n" + "\n".join(f"- {a}" for a in avoid if a) + "\n") if avoid else ""
 
     async def chunk(start: int) -> list[Persona]:
         part = traits[start: start + PERSONA_CHUNK]
         slots = "\n".join(f"{start + i + 1}. writes in a {t['register']} register; {t['tone']} in tone; "
                           f"{t['evidence_habit']}" for i, t in enumerate(part))
         prompt = PERSONAS.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group),
-                                 n=len(part), slots=slots)
+                                 n=len(part), slots=slots, avoid=avoid_text)
         result = await ai.parse("generation", prompt, Personas, temperature=1, purpose="generation")
         return result.members
 
+    n = len(traits)
     found = {m.slot: m for part in await asyncio.gather(*(chunk(i) for i in range(0, n, PERSONA_CHUNK))) for m in part}
     out = []
     for i, t in enumerate(traits):
@@ -106,6 +121,35 @@ async def make_personas(ai: AI, scenario: dict, group: dict, settings: dict, rng
             "name": f"Member {i + 1}", "age": 0, "occupation": "", "location": "", "relation": "", "main_point": "", "summary": f"A member of {group['name']}"}
         out.append({**t, **filled})
     return out
+
+
+# ---------------------------------------------------------------- the house controller's alignment
+
+HOUSE_ALIGNMENT = """You are the organiser of a group taking part in a UK Government public consultation.
+
+{consultation}
+
+GROUP: {name} ({type})
+ABOUT THE GROUP: {description}
+THE GROUP'S STARTING STANCE: {stance} the proposal in the question
+
+Describe your group in your own words, in 80 to 150 words, as its organiser would, to add colour and detail to it. Touch on these questions:
+{questions}
+
+Write in the first person plural ("we"), plainly, as one paragraph. Don't use the names of real, identifiable public figures."""
+
+
+class Alignment(BaseModel):
+    text: str
+
+
+async def house_alignment(ai: AI, scenario: dict, group: dict, questions: list[str]) -> str:
+    stance = "in favour of" if group["stance"] == "for" else "against"
+    prompt = HOUSE_ALIGNMENT.format(consultation=consultation_brief(scenario), name=group["name"], type=group["type"],
+                                    description=group["description"], stance=stance,
+                                    questions="\n".join(f"- {q}" for q in questions))
+    result = await ai.parse("generation", prompt, Alignment, temperature=0.9, purpose="generation")
+    return result.text.strip()
 
 
 # ---------------------------------------------------------------- goals
@@ -157,7 +201,7 @@ THE GROUP'S GOAL FOR THE CONSULTATION: {goal}
 Write {n} pieces of evidence the group's members could cite or be influenced by, one of each TYPE below, in this order:
 {types}
 
-Each piece should help the group toward its goal, in a way that fits the group's character as described. Make them concrete and specific: names of (fictional) studies, outlets, places, figures, dates or quotes as fits the type. They don't have to be verified or even true: a rumour can be a rumour and a post can be one person's claim. Each piece has a type, a title or source line, and content of 40 to 120 words written as the piece itself (for an article, an extract; for a study, its key findings; for a post, the post)."""
+Each piece should help the group toward its goal, in a way that fits the group's character as described. Make them concrete and specific: names of (fictional) studies, outlets, places, figures, dates or quotes as fits the type. They don't have to be verified or even true. A rumour is something people are saying, with no source: a claim, heard second-hand, that members might go and look into. Each piece has a type, a title or source line, and content of 40 to 120 words written as the piece itself (for an article, an extract; for a study, its key findings; for a rumour, what people are saying and where it's going round)."""
 
 
 class Piece(BaseModel):
@@ -172,13 +216,13 @@ class Pieces(BaseModel):
 
 async def make_evidence(ai: AI, scenario: dict, group: dict, goal: str, settings: dict, rng: random.Random) -> list[dict]:
     n, types = settings["evidence"]["pieces"], list(settings["evidence"]["types"])
-    rng.shuffle(types)
     chosen = [types[i % len(types)] for i in range(n)]
     prompt = EVIDENCE.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group), goal=goal,
                              n=n, types="\n".join(f"{i + 1}. {t}" for i, t in enumerate(chosen)))
     result = await ai.parse("generation", prompt, Pieces, temperature=0.9, purpose="generation")
-    return [{"type": p.type.strip().lower(), "title": p.title.strip(), "content": p.content.strip()}
-            for p in result.pieces[:n]]
+    # The type is the one asked for, whatever the model wrote, so a rumour is always a rumour
+    return [{"type": chosen[i] if i < len(chosen) else p.type.strip().lower(), "title": p.title.strip(),
+             "content": p.content.strip()} for i, p in enumerate(result.pieces[:n])]
 
 
 # ---------------------------------------------------------------- responses
@@ -201,27 +245,40 @@ Write your response to the question. Write as you really would:
 - in your own voice, with your own reasons and experience; argue in a way that serves the group's aim, but don't sound like a campaign
 - lead with the point you most want to make; make one or two points well rather than covering every argument
 - don't open by restating the question or the proposal (no "Banning…", "I agree/disagree that…"); start from your own situation, an example, a reason or a reaction
-- you {evidence_habit}{evidence_rule}
+- you're someone who {evidence_habit}{evidence_rule}
 - answer the question; start however you like, not with a stock opening
 - plain text only, no headings, no sign-off with a name
 
-Return the response, the numbers of any evidence items you drew on, and whether you brought in evidence of your own."""
+Return the source you found if you followed up a rumour, the response, the numbers of any evidence items you drew on, and whether you brought in evidence of your own."""
 
 
 class Written(BaseModel):
+    followed_up: str = Field(default="", description="Only if you took up a rumour: the source you found when you looked "
+                                                     "into it, named (who or what, where, when) and what it shows, exactly "
+                                                     "as your response cites it. Empty if you didn't take up a rumour")
     response: str
     evidence_used: list[int] = Field(description="Numbers of the evidence items drawn on; empty if none")
     own_evidence: bool = Field(description="True only if the response cites a specific study, statistic, article, report or "
-                                            "quote that is not in the numbered list. Personal experience doesn't count")
+                                            "quote that is not in the numbered list (including a source found by "
+                                            "following up a rumour). Personal experience doesn't count")
 
 
 def respond_prompt(scenario: dict, group: dict, persona: dict, goal: str, evidence: list[dict], events: list[dict],
                    max_evidence: int) -> str:
     if evidence:
         ev = "EVIDENCE YOU HAVE COME ACROSS (numbered):\n" + "\n".join(
-            f"[{i + 1}] {e['type']}: {e['title']}\n{e['content']}" for i, e in enumerate(evidence)) + "\n"
+            f"[{i + 1}] {e['type']}{' (a lead, not a source)' if is_rumour(e) else ''}: {e['title']}\n{e['content']}"
+            for i, e in enumerate(evidence)) + "\n"
         rule = (f". Draw on at most {max_evidence} of the numbered items, or none, as suits you; put any you use in "
-                "your own words. Only very rarely, if it truly fits who you are, mention evidence of your own instead")
+                "your own words")
+        if any(is_rumour(e) for e in evidence):
+            rule += (". A rumour is only something people are saying, with no source. If you take one up, you have "
+                     "looked into it yourself: first decide what you found that bears it out (a named study, report, "
+                     "article, figure, organisation or person's first-hand account, with where and when), then cite that "
+                     "source by name in your response. Don't just repeat the rumour or say you've heard it. That source "
+                     "is evidence of your own, and counts as drawing on the rumour")
+        else:
+            rule += ". Only very rarely, if it truly fits who you are, mention evidence of your own instead"
     else:
         ev = ""
         rule = ". Only very rarely, if it truly fits who you are, mention evidence of your own"
@@ -237,10 +294,17 @@ def respond_prompt(scenario: dict, group: dict, persona: dict, goal: str, eviden
                           evidence_habit=persona["evidence_habit"], evidence_rule=rule)
 
 
+def is_rumour(e: dict) -> bool:
+    return "rumour" in e.get("type", "").lower() or "rumor" in e.get("type", "").lower()
+
+
 async def write_response(ai: AI, scenario: dict, group: dict, persona: dict, goal: str, evidence: list[dict],
                          events: list[dict], settings: dict, purpose: str = "agents") -> dict:
-    """{"response", "evidence_ids", "invented"}: evidence_ids are the ids of `evidence` items the agent used."""
+    """{"response", "evidence_ids", "invented", "source_found"}: evidence_ids are the ids of `evidence` items the agent
+    used; source_found is the source it says it found by following up a rumour, if it did."""
     prompt = respond_prompt(scenario, group, persona, goal, evidence, events, settings["agents"]["max_evidence"])
     w = await ai.parse("agents", prompt, Written, temperature=settings["agents"]["temperature"], purpose=purpose)
     used = [evidence[i - 1]["id"] for i in dict.fromkeys(w.evidence_used) if 1 <= i <= len(evidence) and "id" in evidence[i - 1]]
-    return {"response": w.response.strip(), "evidence_ids": used, "invented": bool(w.own_evidence)}
+    found = w.followed_up.strip()
+    return {"response": w.response.strip(), "evidence_ids": used, "invented": bool(w.own_evidence or found),
+            "source_found": found}

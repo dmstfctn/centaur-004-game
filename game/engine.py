@@ -1,9 +1,11 @@
 """The engine: everything that happens by itself, in the server's event loop.
 
 Every second it moves each live game on: ends setup when everyone has confirmed or time is up, writes personas
-and goals, starts play, prepares evidence, sends agents to write when their time comes, screens new responses,
-runs the analysis every run interval, ends play, and runs the final analysis once the last responses are in.
-Example submissions are written on request.
+and goals (and the house controller's alignment for groups nobody claimed), starts play, prepares evidence, makes the
+house controller's moves, rewrites the personas of agents still to write when a group's alignment changes, sends
+agents to write when their time comes, screens new responses, runs the analysis every run interval, ends play, and
+runs the final analysis once the last responses are in. Example submissions and the player's changes to an agent are
+written on request.
 """
 
 import asyncio
@@ -50,6 +52,7 @@ class Engine:
     def recover(self) -> None:
         """After a restart: agents caught writing go back on the schedule, and runs caught running are marked."""
         run("UPDATE agents SET status = 'scheduled' WHERE status = 'writing'")
+        run("UPDATE agents SET persona_pending = 0 WHERE persona_pending = 1")  # rewrites lost: keep the old persona
         run("UPDATE runs SET status = 'error', error = 'Interrupted by a server restart', finished_at = ? "
             "WHERE status = 'running'", time.time())
 
@@ -103,6 +106,8 @@ class Engine:
                     self.spawn("prepare", gid, self.prepare(gid), gid)
             elif g["status"] == "play":
                 self.prepare_evidence(g)
+                self.house_moves(g)
+                self.follow_alignment(g, now)
                 self.send_agents(g)
                 self.screen_new(g)
                 self.schedule_runs(g, now)
@@ -133,9 +138,14 @@ class Engine:
         async def one_group(group):
             if one("SELECT COUNT(*) AS n FROM agents WHERE group_id = ?", group["id"])["n"] and group["suggestions"]:
                 return  # done before a restart
+            if group["house"] and not group["alignment"]:  # the house controller describes the group first
+                text = await W.house_alignment(ai, g["scenario"], group, G.ALIGNMENT_QUESTIONS)
+                with transaction():
+                    G.store_alignment(group["id"], text)
+                group = G.get_group(group["id"])
             personas, goals = await asyncio.gather(W.make_personas(ai, g["scenario"], group, g["settings"], rng),
                                                    W.suggest_goals(ai, g["scenario"], group, g["settings"]))
-            G.store_preparation(group["id"], personas, [{**s, "evidence": None} for s in goals])
+            G.store_preparation(group["id"], personas, [{**s, "evidence": None} for s in goals], group["alignment_version"])
 
         await asyncio.gather(*(one_group(t) for t in claimed))
         G.start_play(game_id)
@@ -163,7 +173,7 @@ class Engine:
             if t["goal_choice"] is not None:
                 ready = t["suggestions"][t["goal_choice"]].get("evidence")
                 if ready is not None:
-                    G.add_evidence(t["id"], ready, "generated")
+                    G.add_evidence(t["id"], ready, "generated", active=False)
                 elif not self.busy("suggested", t["id"]):  # lost, e.g. to a restart
                     self.spawn("suggested", t["id"], self.suggested_evidence(g, t["id"]), g["id"])
             elif not self.busy("evidence", t["id"]):
@@ -172,14 +182,75 @@ class Engine:
     async def own_goal_evidence(self, g: dict, group: dict) -> None:
         pieces = await W.make_evidence(self.ai(g), g["scenario"], group, group["goal"], g["settings"], random.Random())
         if not one("SELECT 1 FROM evidence WHERE group_id = ?", group["id"]):
-            G.add_evidence(group["id"], pieces, "generated")
+            G.add_evidence(group["id"], pieces, "generated", active=False)
+
+    # ------------------------------------------------------------ the house controller (design §5.2)
+
+    def house_moves(self, g: dict) -> None:
+        """For each group the house controller plays: lock a random suggested goal, then once the evidence is in,
+        switch on a random selection of it and start the agents. Nothing after that."""
+        rng = random.Random()
+        for t in G.groups_of(g["id"]):
+            if not t["house"]:
+                continue
+            try:
+                p = G.phase(g, t)
+                if p == "goal" and t["suggestions"]:
+                    i = rng.randrange(len(t["suggestions"]))
+                    G.lock_goal(t, t["suggestions"][i]["goal"], i)
+                elif p == "briefing":
+                    evidence = G.evidence_of(t["id"])
+                    if not evidence:
+                        continue
+                    for e in rng.sample(evidence, rng.randint(1, len(evidence))):
+                        G.set_evidence_active(t, e["id"], True)
+                    G.start_agents(G.get_group(t["id"]))
+            except G.GameError as e:
+                log.warning("house controller, group %s: %s", t["id"], e.message)
+
+    # ------------------------------------------------------------ personas following the alignment
+
+    def follow_alignment(self, g: dict, now: float) -> None:
+        """Once a group's alignment has settled after a change, rewrite the personas of its agents still to write that
+        the player hasn't changed. Agents the player changed keep theirs; they can be updated on request."""
+        delay = g["settings"]["agents"]["rewrite_delay_seconds"]
+        for t in G.groups_of(g["id"]):
+            if not t["claimed_at"] or self.busy("realign", t["id"]) or now - (t["alignment_saved_at"] or 0) < delay:
+                continue
+            stale = all_("SELECT id FROM agents WHERE group_id = ? AND status IN ('waiting', 'scheduled') AND edited_at IS NULL "
+                         "AND persona_pending = 0 AND alignment_version < ?", t["id"], t["alignment_version"])
+            if stale:
+                ids = [a["id"] for a in stale]
+                many("UPDATE agents SET persona_pending = 1 WHERE id = ?", [(i,) for i in ids])
+                self.spawn("realign", t["id"], self.rewrite(g, t["id"], ids, "alignment"), g["id"])
+
+    def rewrite_agent(self, g: dict, group_id: int, agent_id: int, kind: str) -> None:
+        """A player's change to one agent (new traits, or "update for new alignment"): rewrite it in the background."""
+        self.spawn("agent", agent_id, self.rewrite(g, group_id, [agent_id], kind), g["id"])
+
+    async def rewrite(self, g: dict, group_id: int, agent_ids: list[int], kind: str) -> None:
+        """New personas for these agents (marked persona_pending), keeping each one's traits, from the group's alignment
+        as it is now. An agent that started writing meanwhile keeps its old persona."""
+        try:
+            group = G.get_group(group_id)
+            version = group["alignment_version"]
+            rows = all_(f"SELECT id, persona FROM agents WHERE id IN ({','.join('?' * len(agent_ids))}) ORDER BY number",
+                        *agent_ids)
+            traits = [W.with_words(unjs(r["persona"]), g["settings"]) for r in rows]
+            others = [unjs(r["persona"]).get("main_point", "") for r in
+                      all_("SELECT id, persona FROM agents WHERE group_id = ?", group_id) if r["id"] not in agent_ids]
+            personas = await W.fill_personas(self.ai(g), g["scenario"], group, traits, avoid=others)
+            for r, p in zip(rows, personas):
+                G.store_persona(r["id"], p, version, kind)
+        finally:  # whatever happened, nobody stays waiting
+            many("UPDATE agents SET persona_pending = 0 WHERE id = ?", [(i,) for i in agent_ids])
 
     # ------------------------------------------------------------ example submissions
 
     async def example(self, group: dict) -> str:
         """The example submission for the group's active evidence, written once per combination: by the group's first
         agent, as it would write now, but not submitted."""
-        key = G.evidence_key(group["id"])
+        key = G.example_key(group["id"])
         if cached := one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], key):
             return cached["text"]
         fut = self.examples.get((group["id"], key))
@@ -207,7 +278,8 @@ class Engine:
 
     def send_agents(self, g: dict) -> None:
         due = all_("SELECT a.id, a.group_id FROM agents a JOIN groups t ON t.id = a.group_id "
-                   "WHERE t.game_id = ? AND a.status = 'scheduled' AND a.write_at <= ? ORDER BY a.write_at",
+                   "WHERE t.game_id = ? AND a.status = 'scheduled' AND a.write_at <= ? AND a.persona_pending = 0 "
+                   "ORDER BY a.write_at",
                    g["id"], time.time())
         for a in due:
             run("UPDATE agents SET status = 'writing' WHERE id = ?", a["id"])

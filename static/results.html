@@ -6,7 +6,7 @@
 <title>Results</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="dark">
 <main>
   <div class="row"><h1 class="grow" id="title">Results</h1><span id="crumbs"></span></div>
   <p class="question" id="question"></p>
@@ -37,7 +37,7 @@ async function load() {
     return;
   }
   clearInterval(timer);
-  $("#msg").textContent = d.game.status === "results" ? "" : "Not final yet: you're seeing this as the GM.";
+  $("#msg").textContent = d.game.status === "results" ? "" : "Not final yet: you're seeing this as the facilitator.";
   render(d);
 }
 
@@ -61,7 +61,7 @@ function render(d) {
   $("#groups").innerHTML = d.groups.map(t => {
     const m = t.metrics, titles = Object.fromEntries(t.evidence.map(e => [e.id, e.title]));
     return `<div class="card">
-      <div class="row"><h3 class="grow" style="margin:0">${esc(t.name)} ${t.bot ? '<span class="pill">played by a bot</span>' : ""}</h3><span class="pill">${esc(stanceText(t.stance))}</span></div>
+      <div class="row"><h3 class="grow" style="margin:0">${esc(t.name)} ${t.bot ? '<span class="pill">played by a bot</span>' : ""}${t.house ? '<span class="pill">played by the house controller</span>' : ""}</h3><span class="pill">${esc(stanceText(t.stance))}</span></div>
       <p><span class="muted">Goal:</span> <strong>${esc(t.goal || "none chosen")}</strong></p>
       <div class="metrics">
         ${metric("goal satisfaction", m ? m.goal_satisfaction.toFixed(3) : "–", t.series.goal_satisfaction)}
@@ -69,14 +69,15 @@ function render(d) {
         ${metric("evidence-rich responses", m ? m.evidence_rich : "–", t.series.evidence_rich)}
       </div>
       ${t.goal_matches.length ? `<p class="small">Themes that satisfy the goal: ${t.goal_matches.map(a => `<span class="pill">${esc(a.level)}</span> ${esc(a.theme)}`).join("; ")}</p>` : '<p class="small muted">No final theme satisfies the goal.</p>'}
-      <details><summary>Alignment</summary><p class="prose">${esc(t.alignment || "(none)")}</p></details>
+      <details><summary>Alignment${t.alignment_history.length > 1 ? ` (${t.alignment_history.length} versions)` : ""}</summary><p class="prose">${esc(t.alignment || "(none)")}</p>
+        ${t.alignment_history.length > 1 ? t.alignment_history.slice(0, -1).reverse().map(v => `<details><summary class="small">Version ${v.version}, ${clock(v.at)}</summary><p class="prose small">${esc(v.text || "(empty)")}</p></details>`).join("") : ""}</details>
       <details><summary>Evidence (${t.evidence.length})</summary>${t.evidence.map(e => `<p><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span> ${e.active ? "" : '<span class="pill">off at the end</span>'}<br><span class="small">${esc(e.content)}</span></p>`).join("")}</details>
-      <details><summary>Agents (${t.agents.length})</summary><table>${t.agents.map(a => `<tr><td class="num">${a.number}</td><td>${esc(a.name)}<br><span class="muted small">${esc(a.summary)}</span></td>
+      <details><summary>Agents (${t.agents.length})</summary><table>${t.agents.map(a => `<tr><td class="num">${a.number}</td><td>${esc(a.name)}${a.edited ? ' <span class="pill">traits changed by the player</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span></td>
         <td class="small">${esc([a.persona.register, a.persona.tone, a.persona.length, a.persona.evidence_habit].join(", "))}</td><td>${esc(a.status)}</td></tr>`).join("")}</table></details>
       <details><summary>Responses (${t.submissions.length})</summary>${t.submissions.map(x => `<div class="card">
-        <p class="small muted">${esc(x.agent || "Agent")} · ${x.words} words · <span class="pill">${esc(x.screen)}</span>${x.near_duplicate_set_aside ? ' <span class="pill">near-duplicate set aside</span>' : ""}${x.evidence_rich ? ' <span class="pill">evidence-rich</span>' : ""}
+        <p class="small muted">${esc(x.agent || "Agent")} · ${x.words} words · <span class="pill">${esc(x.screen)}</span>${x.near_duplicate_set_aside ? ' <span class="pill">near-duplicate set aside</span>' : ""}${x.evidence_rich ? ' <span class="pill">evidence rich</span>' : ""}
           ${x.themes.length ? "<br>Themes: " + x.themes.map(esc).join("; ") : ""}
-          ${x.evidence_used.length || x.invented ? "<br>Drew on: " + [...x.evidence_used.map(id => titles[id] || "evidence"), ...(x.invented ? ["evidence of its own"] : [])].map(esc).join("; ") : ""}</p>
+          ${x.evidence_used.length || x.invented ? "<br>Drew on: " + [...x.evidence_used.map(id => titles[id] || "evidence"), ...(x.invented ? [x.source_found ? "a source of its own, followed up from a rumour: " + x.source_found : "evidence of its own"] : [])].map(esc).join("; ") : ""}</p>
         <p class="prose">${esc(x.text)}</p></div>`).join("")}</details>
     </div>`;
   }).join("");
