@@ -1,6 +1,6 @@
-# Centaur Consultation
+# Centaur Politics
 
-A multiplayer game about steering AI agents. Each player runs a group (parents, gamers, an industry body…) with a fixed stance on a UK Government consultation question. They describe their group, choose a goal, and pick the evidence their AI agents, one per member of the group, use to write responses. They never write or edit a response themselves. Every few minutes [themefinder](https://pypi.org/project/themefinder/) analyses everything written and finds the themes. See [game-design.md](game-design.md) for the design.
+Centaur Politics (working title) is a web-based multiplayer simulation game currently under construction. The game currently consists of a single scenario and a prototype of the base mechanics which run under the guidance of a game facilitator. Each player runs a group (parents, gamers, an industry body…) with a fixed stance on a UK Government consultation question. They describe their group, choose a goal, and pick the evidence their AI agents, one per member of the group, use to write responses. Every few minutes [themefinder](https://pypi.org/project/themefinder/) analyses everything written and finds the themes. See [game-design.md](game-design.md) for the design.
 
 ## Setup
 
