@@ -76,10 +76,12 @@ tr.selected { outline: 2px solid var(--fg); }
    set aside by the screen, dashed while being rewritten. Events hang from the top as small triangles. */
 .timeline { position: relative; overflow-x: auto; overflow-y: hidden; border: var(--line); }
 .timeline .track { position: relative; }
-.tl-day { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--fg); padding-left: 3px; font-size: small; }
+.tl-day { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--fg); padding-left: 2px; font-size: x-small; line-height: 1.2; }
 .tl-now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--fg); }
-.tl-now span { position: absolute; bottom: 0; left: 3px; font-size: small; white-space: nowrap; background: var(--bg); }
-.tl-event { position: absolute; top: 18px; width: 0; height: 0; padding: 0; margin-left: -6px; cursor: pointer;
+.tl-now.end { margin-left: -2px; }
+.tl-now.end span { left: auto; right: 3px; }
+.tl-now span { position: absolute; top: 0; left: 3px; font-size: x-small; line-height: 1.2; white-space: nowrap; background: var(--bg); }
+.tl-event { position: absolute; top: 13px; width: 0; height: 0; padding: 0; margin-left: -6px; cursor: pointer;
   border: 6px solid transparent; border-top: 9px solid var(--fg); border-bottom: 0; background: none; }
 .tl-agent { position: absolute; width: 11px; height: 11px; padding: 0; margin-left: -5px; cursor: pointer;
   border: 1px solid var(--fg); background: var(--bg); }
@@ -88,7 +90,23 @@ tr.selected { outline: 2px solid var(--fg); }
 .tl-agent.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
 .tl-agent.rewriting { border-style: dashed; }
 .tl-agent.selected, .tl-event.selected { outline: 2px solid var(--fg); outline-offset: 2px; }
-.tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: middle; }
+.tl-empty { position: absolute; left: 8px; bottom: 4px; margin: 0; }
+
+/* The strip holding the timeline on the play page: full width, fixed (sticky) just under the one-line consultation
+   bar (8px padding top and bottom around one 1.25 line), with a black line below; the page scrolls behind it */
+.tl-strip { position: sticky; top: calc(1.25rem + 16px); z-index: 5; background: var(--bg); padding: 10px 16px 8px;
+  border-bottom: 1px solid #000; }
+.tl-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; min-height: 1.6em; }
+.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.tl-keys > span { white-space: nowrap; }
+.tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: -1px; background: var(--bg); }
+.tl-key.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
+.tl-key.submitted { background: var(--fg); }
+.tl-key.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
+.tl-key-event { display: inline-block; width: 0; height: 0; vertical-align: 0; border: 6px solid transparent; border-top: 9px solid var(--fg);
+  border-bottom: 0; }
+.tl-pop { position: absolute; z-index: 6; max-width: 360px; background: var(--bg); border: var(--line); padding: 8px 10px;
+  box-shadow: 2px 2px 0 var(--fg); }
 .roster select { width: auto; max-width: 100%; }
 
 /* Results: one card per group, small charts of each metric across runs */
@@ -112,7 +130,7 @@ tr.selected { outline: 2px solid var(--fg); }
 .consult h2, .consult-bar h2 { font-size: 1em; margin: 0; }
 .consult p, .consult-bar p { margin: 0; }
 .consult-context { max-width: 42em; margin-bottom: 14px !important; }
-.consult-line { display: flex; gap: 24px; align-items: baseline; }
+.consult-line { display: flex; gap: 24px; align-items: baseline; line-height: 1.25; }
 .consult-q { flex: 1; font-weight: bold; }
 .consult-time { white-space: nowrap; }
 .consult-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding-top: 8px; padding-bottom: 8px; cursor: pointer;

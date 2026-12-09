@@ -7,6 +7,21 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<!-- Play: the agent timeline, fixed under the consultation bar while the page scrolls behind it -->
+<section id="s-timeline" class="tl-strip hidden" aria-label="Timeline">
+  <div class="timeline" id="timeline"></div>
+  <div class="tl-foot">
+    <span class="tl-keys small">
+      <span><span class="tl-key"></span> agent</span>
+      <span><span class="tl-key writing"></span> agent (writing)</span>
+      <span><span class="tl-key submitted"></span> agent (successful)</span>
+      <span><span class="tl-key aside"></span> agent (spam filtered)</span>
+      <span><span class="tl-key-event"></span> event/news</span>
+    </span>
+    <button type="button" class="secondary hidden" id="tl-follow">Current time</button>
+  </div>
+  <div class="tl-pop small hidden" id="tl-pop" aria-live="polite"></div>
+</section>
 <main>
   <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
   <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs"></span></div>
@@ -60,22 +75,6 @@
       <p class="muted small" id="goal-themes"></p></div>
   </section>
 
-  <!-- Play: the agent timeline, with the roster beneath it -->
-  <section id="s-timeline" class="hidden">
-    <div class="row"><h2 class="grow">Timeline</h2><button type="button" class="secondary hidden" id="tl-follow">Back to now</button></div>
-    <p class="muted small">The consultation's days, <span id="tl-window">10</span> at a time: scroll to see the rest. Each square is one of your agents, at the time it writes:
-      <span class="tl-key"></span> to write, <span class="tl-key" style="background:var(--fg)"></span> submitted,
-      <span class="tl-key" style="background:repeating-linear-gradient(45deg,var(--fg) 0 2px,var(--bg) 2px 4px)"></span> set aside by the screen. Triangles are news. Select one for more.</p>
-    <div class="timeline" id="timeline"></div>
-    <p class="small" id="tl-detail"></p>
-    <details class="card roster" id="roster">
-      <summary id="roster-summary">Your agents</summary>
-      <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
-      <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Writes</th></tr></thead><tbody id="agents"></tbody></table>
-      <p class="msg" id="agents-msg"></p>
-    </details>
-  </section>
-
   <!-- Play: the analysis and the news, once agents are writing -->
   <section id="s-writing" class="hidden">
     <div class="cols">
@@ -102,6 +101,16 @@
       <div class="row"><button type="button" id="start">Start my agents writing</button><span class="msg" id="start-msg"></span></div>
       <p class="muted small">Each agent gets a time to write, rising in pace through the game. All of them will have written before play ends.</p>
     </div>
+  </section>
+
+  <!-- Play: the agents, whose traits the player can change -->
+  <section id="s-roster" class="hidden">
+    <details class="card roster" id="roster">
+      <summary id="roster-summary">Your agents</summary>
+      <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
+      <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Writes</th></tr></thead><tbody id="agents"></tbody></table>
+      <p class="msg" id="agents-msg"></p>
+    </details>
   </section>
 
   <!-- Play: the alignment, which can still change -->
@@ -167,6 +176,7 @@ function render() {
   const playing = ["goal", "briefing", "writing"].includes(phase);
   show("#s-writing", g.status !== "setup" && g.status !== "preparing" && phase !== "goal");
   show("#s-timeline", !!d.agents);
+  show("#s-roster", !!d.agents);
   show("#s-align-play", playing);
   show("#s-agents", phase === "writing");
   show("#s-out", phase === "out");
@@ -210,30 +220,29 @@ function renderTimeline() {
   const d = data, c = d.game.clock, box = $("#timeline");
   if (!c.play_started_at) return;
   const win = Math.min(d.timeline_window_days, c.days);
-  $("#tl-window").textContent = win;
   const perDay = box.clientWidth / win, width = c.days * perDay;
   const x = day => Math.max(0, Math.min(width, day * perDay));
   // Agents in lanes, so close ones don't overlap
   const placed = d.agents.filter(a => a.write_at).map(a => ({ a, x: x(dayOf(a.write_at)) })).sort((p, q) => p.x - q.x);
   const laneEnds = [];
   for (const p of placed) {
-    let lane = laneEnds.findIndex(end => end < p.x - 13);
+    let lane = laneEnds.findIndex(end => end < p.x - 12);
     if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
     laneEnds[lane] = p.x;
     p.lane = lane;
   }
-  const top = 36, height = top + Math.max(laneEnds.length, 3) * 15 + 22;
+  const top = 25, height = top + Math.max(laneEnds.length, 2) * 12 + 4;  // day labels, then events, then lanes of agents
   const days = Array.from({ length: Math.ceil(c.days) }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i + 1}</div>`).join("");  // each label at the start of its day
   const events = d.events.map((e, i) => `<button type="button" class="tl-event ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
       style="left:${x(e.day)}px" aria-label="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}" title="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}"></button>`).join("");
   const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
-      data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 15}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
+      data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 12}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
       title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
   const nowX = x(gameDay(c));
+  const empty = placed.length ? "" : `<p class="tl-empty muted small">Your agents appear here, at the times they'll write, once you start them.</p>`;
   setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}
-      <div class="tl-now" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>`);
-  if (!placed.length && !d.events.length && d.phase !== "writing") $("#tl-detail").textContent = "Your agents appear here, at the times they'll write, once you start them.";
-  else renderSelection();
+      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
+  renderSelection();
   if (follow) scrollToNow();
   $("#roster-summary").textContent = `Your agents (${d.agents.length}): show or hide the list`;
 }
@@ -241,7 +250,7 @@ function renderTimeline() {
 function scrollToNow() {
   const box = $("#timeline"), now = $("#tl-now");
   if (!now) return;
-  autoScroll = Math.max(0, now.offsetLeft - box.clientWidth * 0.3);
+  autoScroll = Math.max(0, Math.min(box.scrollWidth - box.clientWidth, now.offsetLeft - box.clientWidth * 0.3));
   box.scrollLeft = autoScroll;
 }
 
@@ -250,27 +259,42 @@ function moveNow() {  // every second: the now line, and the view with it
   if (!c?.play_started_at || !now) return;
   const box = $("#timeline"), perDay = box.clientWidth / Math.min(data.timeline_window_days, c.days);
   now.style.left = gameDay(c) * perDay + "px";
+  now.classList.toggle("end", gameDay(c) * perDay > c.days * perDay - 30);  // label to the left of the line at the far end
   if (follow) scrollToNow();
+  placePopup();
+  placePopup();
 }
 
+// The selected mark's detail, in a small popup at the mark; clicking elsewhere or Escape closes it
 function renderSelection() {
-  const d = data, el = $("#tl-detail");
-  if (!selected) { el.textContent = ""; return; }
-  if (selected[0] === "e") {
+  const d = data, el = $("#tl-pop");
+  let html = "";
+  if (selected?.[0] === "e") {
     const e = d.events[+selected.slice(1)];
-    if (e) { el.innerHTML = `<strong>Day ${dayNumber(e.day, data.game.clock.days)}: ${esc(e.title)}</strong>. ${esc(e.text)}`; return; }
-  } else {
+    if (e) html = `<strong>Day ${dayNumber(e.day, d.game.clock.days)}: ${esc(e.title)}</strong><br>${esc(e.text)}`;
+  } else if (selected) {
     const a = d.agents.find(a => "a" + a.id === selected);
-    if (a) {
-      el.innerHTML = `<strong>${a.number}. ${esc(a.name)}</strong>: ${esc(a.summary)} <span class="muted">(${esc(Object.values(a.traits).join(", "))}; ${esc(a.rewriting ? "being rewritten" : writesText(a))})</span>`;
-      return;
-    }
+    if (a) html = `<strong>${a.number}. ${esc(a.name)}</strong><br>${esc(a.summary)}<br><span class="muted">${esc(Object.values(a.traits).join(", "))}; ${esc(a.rewriting ? "being rewritten" : writesText(a))}</span>`;
   }
-  el.textContent = "";
+  if (!html) selected = null;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  show("#tl-pop", !!html);
+  placePopup();
+}
+
+function placePopup() {
+  const pop = $("#tl-pop"), mark = selected && $(`#timeline [data-sel="${selected}"]`);
+  if (!mark || pop.classList.contains("hidden")) return;
+  const strip = $("#s-timeline").getBoundingClientRect(), r = mark.getBoundingClientRect(), box = $("#timeline").getBoundingClientRect();
+  if (r.right < box.left || r.left > box.right) { pop.style.visibility = "hidden"; return; }  // scrolled out of view
+  pop.style.visibility = "";
+  pop.style.top = (r.bottom - strip.top + 6) + "px";
+  pop.style.left = Math.max(8, Math.min(strip.width - pop.offsetWidth - 8, r.left - strip.left - 20)) + "px";
 }
 
 $("#timeline").addEventListener("scroll", () => {
   if (autoScroll != null && Math.abs($("#timeline").scrollLeft - autoScroll) > 2) { follow = false; show("#tl-follow", true); }
+  placePopup();
 });
 $("#tl-follow").addEventListener("click", () => { follow = true; show("#tl-follow", false); scrollToNow(); });
 $("#timeline").addEventListener("click", ev => {
@@ -279,6 +303,10 @@ $("#timeline").addEventListener("click", ev => {
   selected = selected === b.dataset.sel ? null : b.dataset.sel;
   renderTimeline();
 });
+document.addEventListener("click", ev => {
+  if (selected && !ev.target.closest("#timeline [data-sel], #tl-pop")) { selected = null; renderTimeline(); }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && selected) { selected = null; renderTimeline(); } });
 window.addEventListener("resize", () => data?.agents && renderTimeline());
 
 // ---------------------------------------------------------------- the alignment during play

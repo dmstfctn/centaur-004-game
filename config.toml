@@ -31,7 +31,7 @@ rewrite_delay_seconds = 5.0
 
 [game.timeline]
 # Game days the player's agent timeline shows at once; it scrolls across the whole consultation
-window_days = 10.0
+window_days = 30.0
 
 [game.bots]
 # External bots bring their own groups (the GM approves each); at most this many may ask per game

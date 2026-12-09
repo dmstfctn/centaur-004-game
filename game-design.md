@@ -246,7 +246,7 @@ The first scenario's events are still to be written, for example:
 | e.g. 4 | A newspaper reports a teenager hospitalised after energy drinks | Agents writing afterwards know of it; pace spike for the group in favour |
 | e.g. 12 | A vending industry body warns of job losses | Agents know of it; pace spike for the vendors |
 
-**The agent timeline.** On the player's page, a horizontal strip of game days showing 10 days at a time (configurable), scrollable across the whole consultation. A line marks the current time and the view follows it unless the player has scrolled away. It shows:
+**The agent timeline.** On the player's page, a horizontal strip of game days showing 30 days at a time (configurable): the whole of a 30-day consultation, scrollable when it is longer. A line marks the current time and the view follows it unless the player has scrolled away. It shows:
 
 - each of the group's agents as a mark at its writing time, by status: still to write, writing, submitted (and set aside by the screen); selecting a mark shows the agent's name and description
 - world events that have happened, at their day
@@ -388,7 +388,7 @@ Every number that may change after playtests. These are settings in `config.toml
 | Suggested goals per group | 3 | |
 | Evidence pieces per group | 3: academic study, newspaper article, rumour | §8.4 |
 | Evidence switched on at first | None | §8.4 |
-| Agent timeline window | 10 days | §8.5 |
+| Agent timeline window | 30 days | §8.5 |
 | Persona dimensions and spread | See §5.1 | Writing variety |
 | Response length range | To tune | Writing variety |
 | Evidence pieces an agent may use | To tune | Writing variety |
