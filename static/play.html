@@ -74,6 +74,15 @@
     <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
   </section>
 
+  <!-- Play: the alignment, which can still change -->
+  <section id="s-align-play" class="hidden">
+    <h2>Your alignment</h2>
+    <form class="card" onsubmit="return false">
+      <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
+      <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Update alignment</button><span class="msg" id="align-play-msg"></span></div>
+    </form>
+  </section>
+
   <!-- Play: the analysis, once agents are writing (the news is on the timeline) -->
   <section id="s-writing" class="hidden">
     <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
@@ -99,30 +108,13 @@
     </div>
   </section>
 
-  <!-- Play: the agents, whose traits the player can change -->
-  <section id="s-roster" class="hidden">
-    <details class="card roster" id="roster">
-      <summary id="roster-summary">Your agents</summary>
-      <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
-      <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Writes</th></tr></thead><tbody id="agents"></tbody></table>
-      <p class="msg" id="agents-msg"></p>
-    </details>
-  </section>
-
-  <!-- Play: the alignment, which can still change -->
-  <section id="s-align-play" class="hidden">
-    <h2>Your alignment</h2>
-    <form class="card" onsubmit="return false">
-      <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
-      <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Save the alignment</button><span class="msg" id="align-play-msg"></span></div>
-    </form>
-  </section>
-
-  <!-- Play: what the agents wrote -->
-  <section id="s-agents" class="hidden">
-    <h2>Your responses</h2>
+  <!-- Play: the agents, whose traits the player can change, each with its response once written -->
+  <section id="s-roster" class="roster hidden">
+    <h2>Your agents</h2>
     <p class="response-counts" id="response-counts"></p>
-    <div id="submissions"></div>
+    <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
+    <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Submission</th></tr></thead><tbody id="agents"></tbody></table>
+    <p class="msg" id="agents-msg"></p>
   </section>
 
   <section id="s-out" class="hidden">
@@ -133,6 +125,7 @@
 <script src="/static/common.js"></script>
 <script>
 let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
+let openResponses = new Set();  // agents whose response is open under their row
 let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
@@ -172,7 +165,6 @@ function render() {
   show("#s-timeline", !!d.agents);
   show("#s-roster", !!d.agents);
   show("#s-align-play", playing);
-  show("#s-agents", phase === "writing");
   show("#s-out", phase === "out");
 
   if (phase === "ready") {
@@ -239,7 +231,6 @@ function renderTimeline() {
       <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
   renderSelection();
   if (follow) scrollToNow();
-  $("#roster-summary").textContent = `Your agents (${d.agents.length}): show or hide the list`;
 }
 
 function scrollToNow() {
@@ -407,21 +398,38 @@ function traitCell(a, k) {
 }
 
 function renderAgents() {
-  const d = data;
+  const d = data, subs = Object.fromEntries(d.submissions.map(s => [s.agent_id, s]));
   if (!d.stale_agents) {
-    setHtml("#agents", d.agents.map(a => `<tr id="agent-${a.id}"><td class="num">${a.number}</td>
+    setHtml("#agents", d.agents.map(a => `<tr id="agent-${a.id}" class="${subs[a.id] && openResponses.has(a.id) ? "has-response" : ""}"><td class="num">${a.number}</td>
         <td>${esc(a.name)}${a.edited ? ' <span class="pill">changed</span>' : ""}${a.rewriting ? ' <span class="pill">rewriting…</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span>
         ${a.behind_alignment && a.editable ? `<br><button type="button" class="secondary" data-realign="${a.id}">Update for new alignment</button>` : ""}</td>
         ${["register", "length", "tone", "evidence_habit"].map(k => traitCell(a, k)).join("")}
-        <td class="small">${a.status === "submitted" ? '<span aria-label="submitted" title="submitted">✅</span>' : esc(a.rewriting ? "after rewriting" : writesText(a))}</td></tr>`).join(""));
+        <td class="small">${a.status === "submitted" ? '<span aria-label="submitted" title="submitted">✅</span>' : esc(a.rewriting ? "after rewriting" : writesText(a))}
+          ${subs[a.id] ? `<br><a href="#" class="show-response" data-response="${a.id}" aria-expanded="${openResponses.has(a.id)}">${openResponses.has(a.id) ? "hide" : "show"}</a>` : ""}</td></tr>
+        ${subs[a.id] && openResponses.has(a.id) ? `<tr class="response-row" id="response-${a.id}"><td></td><td colspan="6">${responseHtml(subs[a.id])}</td></tr>` : ""}`).join(""));
   }
-  const titles = Object.fromEntries((d.evidence || []).map(e => [e.id, e.title]));
-  setHtml("#submissions", d.submissions.length ? d.submissions.map(s => `<details class="card" id="sub-${s.id}">
-      <summary>${esc(s.agent || "Agent")} · ${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span>${s.evidence_rich ? ' <span class="pill">evidence rich</span>' : ""}</summary>
-      ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
-      ${s.evidence_used.length || s.invented ? `<p class="muted small">Drew on: ${[...s.evidence_used.map(id => titles[id] || "evidence"), ...(s.invented ? [s.source_found ? "a source of its own, followed up from a rumour: " + s.source_found : "evidence of its own"] : [])].map(esc).join("; ")}</p>` : ""}
-      <p class="prose">${esc(s.text)}</p></details>`).join("") : '<p class="muted">None yet.</p>');
 }
+
+// An agent's response, opened under its row: time, words and the screen's verdict, what it drew on, then the text
+function responseHtml(s) {
+  const titles = Object.fromEntries((data.evidence || []).map(e => [e.id, e.title]));
+  const drew = [...s.evidence_used.map(id => titles[id] || "evidence"),
+    ...(s.invented ? [s.source_found ? "a source of its own, followed up from a rumour: " + s.source_found : "evidence of its own"] : [])];
+  return `<div class="card">
+    <p class="small" style="margin-top:0">${clockSec(s.received_at)} · ${s.words} words · <span class="pill">${esc(s.screen)}</span>${s.evidence_rich ? ' <span class="pill">evidence rich</span>' : ""}</p>
+    ${s.screen === "set aside" || s.screen === "flagged" ? `<p class="muted small">Screen: ${esc(s.screen_reason)}</p>` : ""}
+    <p class="muted small">Drew on: ${drew.length ? drew.map(esc).join("; ") : "no evidence"}</p>
+    <p class="prose" style="margin-bottom:0">${esc(s.text)}</p></div>`;
+}
+
+$("#agents").addEventListener("click", ev => {
+  const link = ev.target.closest("a[data-response]");
+  if (!link) return;
+  ev.preventDefault();
+  const id = +link.dataset.response;
+  openResponses.has(id) ? openResponses.delete(id) : openResponses.add(id);
+  renderAgents();
+});
 
 async function act(fn, msg) {
   try { $(msg).className = "msg"; $(msg).textContent = ""; await fn(); await load(); }
