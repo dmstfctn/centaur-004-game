@@ -57,9 +57,6 @@
     <div class="card"><p id="ready-text"></p></div>
   </section>
 
-  <!-- Goal and alignment on the left, evidence on the right, across the page when there's room -->
-  <div class="play-cols">
-    <div>
     <!-- Play: goal -->
     <section id="s-goal" class="hidden">
       <h2>Choose your goal</h2>
@@ -79,14 +76,13 @@
 
     <!-- Play: the alignment, which can still change -->
     <section id="s-align-play" class="hidden">
-      <form class="card" onsubmit="return false">
-        <h2 style="margin-top:0">Alignment</h2>
+      <form onsubmit="return false">
+        <h2>Alignment</h2>
         <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
         <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Update alignment</button><span class="msg" id="align-play-msg"></span></div>
       </form>
     </section>
-    </div>
-    <div>
+
     <!-- Briefing and play: the evidence the agents draw on -->
     <section id="s-evidence" class="hidden">
       <h2>Evidence</h2>
@@ -99,8 +95,6 @@
         <div class="row" style="margin-top:10px"><button type="button" id="ev-add">Add</button><span class="msg" id="ev-msg"></span></div>
       </details>
     </section>
-    </div>
-  </div>
 
   <!-- Briefing and play: the example submission, and starting the agents -->
   <section id="s-example" class="hidden">
