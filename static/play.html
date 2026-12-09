@@ -26,7 +26,7 @@
 </section>
 <main>
   <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
-  <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs" class="hidden"></span></div>
+  <div class="row"><h1 class="grow" id="group-name">Your group</h1></div>
   <p class="muted hidden" id="group-line"></p>
   <p class="msg bad" id="error"></p>
 
@@ -149,7 +149,6 @@ function render() {
   const d = data, g = d.game, phase = d.phase;
   document.title = (themesPending() ? "(New themes) " : "") + d.group.name;
   $("#group-name").textContent = d.group.name;
-  setHtml("#crumbs", statusCrumbs(g.status));
   consultation(g.scenario, g.clock);
   $("#group-line").textContent = `${d.group.type} · ${stanceText(d.group.stance)}`;
   if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }

@@ -9,10 +9,10 @@
 <body>
 <main>
   <!-- Every element and the key modules, on sample data, with the real style.css and common.js. Edit style.css and reload.
-       Modules drawn by common.js (breadcrumbs, themes, sparklines, events) use the same functions as the pages. -->
+       Modules drawn by common.js (themes, sparklines, events) use the same functions as the pages. -->
   <h1>Styleguide</h1>
   <p>Everything the pages use, on sample data. It loads the real <code>/static/style.css</code> and <code>/static/common.js</code>: edit the stylesheet and reload.</p>
-  <nav><a href="#text">Text</a><a href="#status">Status</a><a href="#forms">Forms</a><a href="#tables">Tables</a>
+  <nav><a href="#text">Text</a><a href="#forms">Forms</a><a href="#tables">Tables</a>
     <a href="#play">Player page</a><a href="#results">Results</a><a href="#admin">Admin</a></nav>
 
   <!-- ------------------------------------------------------------ -->
@@ -35,10 +35,6 @@ https://example.org/play?t=abc123</pre>
     <details><summary>details / summary</summary><p>Hidden content.</p></details>
     <p>Pills: <span class="pill">new</span> <span class="pill">passed</span> <span class="pill">set aside</span> <span class="pill">pending</span> <span class="pill">agree</span> <span class="pill">bot</span></p>
   </div>
-
-  <!-- ------------------------------------------------------------ -->
-  <h2 id="status">Status breadcrumbs</h2>
-  <div class="card" id="crumbs"></div>
 
   <!-- ------------------------------------------------------------ -->
   <h2 id="forms">Forms</h2>
@@ -75,7 +71,7 @@ https://example.org/play?t=abc123</pre>
 
   <!-- ------------------------------------------------------------ -->
   <h2 id="play">Player page</h2>
-  <div class="row"><h1 class="grow">Mumsnet</h1><span class="crumbs-play"></span></div>
+  <div class="row"><h1 class="grow">Mumsnet</h1></div>
   <p class="muted">individuals with personal views · in favour</p>
   <div class="stats card">
     <div><span class="big">18:42 left</span><span class="muted small">time</span></div>
@@ -131,8 +127,6 @@ https://example.org/play?t=abc123</pre>
 </main>
 <script src="/static/common.js"></script>
 <script>
-$("#crumbs").innerHTML = ["setup", "preparing", "play", "analysing", "results"].map(s => `<p><code>${s}</code>: ${statusCrumbs(s)}</p>`).join("");
-document.querySelectorAll(".crumbs-play").forEach(el => el.innerHTML = statusCrumbs("play"));
 $("#themes").innerHTML = themesHtml([
   { label: "Easy access near schools", description: "Vending machines near schools let children buy energy drinks without checks.", share: 0.31, history: [0.12, 0.22, 0.31], new: false },
   { label: "Personal choice over bans", description: "Young people should decide for themselves what they drink.", share: 0.24, history: [null, 0.18, 0.24], new: false, position: "disagree" },

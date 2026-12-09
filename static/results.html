@@ -8,7 +8,7 @@
 </head>
 <body class="dark">
 <main>
-  <div class="row"><h1 class="grow" id="title">Results</h1><span id="crumbs"></span></div>
+  <div class="row"><h1 class="grow" id="title">Results</h1></div>
   <p class="msg" id="msg"></p>
   <div id="results" class="hidden">
     <div class="card" id="outcome"></div>
@@ -18,8 +18,6 @@
     <h2>Groups</h2>
     <p class="muted small">There's no winner. Goal satisfaction: the share of analysed responses in themes that satisfy the group's goal (partial matches count half). Share in themes: of the group's responses, how many were analysed and landed in a theme. Evidence-rich: responses the analysis found rich in evidence. Charts show each across runs.</p>
     <div id="groups"></div>
-    <h2>In the news during the consultation</h2>
-    <div id="events"></div>
   </div>
 </main>
 <script src="/static/common.js"></script>
@@ -49,7 +47,6 @@ function render(d) {
   document.title = "Results: " + s.title;
   $("#title").textContent = s.title;
   consultation(s, d.game.clock || { status: d.game.status });
-  $("#crumbs").innerHTML = statusCrumbs(d.game.status);
   $("#results").classList.remove("hidden");
   const o = d.final_run?.outcome;
   $("#outcome").innerHTML = o ? `<h2 style="margin-top:0">The consultation came out <u>${o.resolved === "split" ? "split" : o.resolved === "for" ? "for the proposal" : "against the proposal"}</u></h2>
@@ -80,7 +77,6 @@ function render(d) {
         <p class="prose">${esc(x.text)}</p></div>`).join("")}</details>
     </div>`;
   }).join("");
-  $("#events").innerHTML = eventsHtml(d.events, d.game.clock?.days);
 }
 
 load();

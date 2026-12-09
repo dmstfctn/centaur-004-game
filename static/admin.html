@@ -35,7 +35,7 @@
     </details>
 
     <div id="game" class="hidden">
-      <div class="row"><h1 class="grow" id="g-title"></h1><span id="g-crumbs"></span></div>
+      <div class="row"><h1 class="grow" id="g-title"></h1></div>
       <p class="question" id="g-question"></p>
       <div class="card">
         <div class="row">
@@ -122,7 +122,6 @@ function render() {
   sel.value = gameId;
   const g = v.game, c = g.clock;
   $("#g-title").textContent = g.title;
-  setHtml("#g-crumbs", statusCrumbs(g.status));
   $("#g-question").textContent = g.question;
   $("#join-link").textContent = `${state.base_url}/join/${g.join_code}`;
   $("#results-link").href = `/results/${g.id}`;

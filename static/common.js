@@ -73,15 +73,6 @@ function gameDay(c) {
   return Math.max(0, Math.min(c.days, (t - c.play_started_at) / (c.play_ends_at - c.play_started_at) * c.days));
 }
 
-// The game's stage as breadcrumbs: setup > play > analysis > results, the current one underlined
-function statusCrumbs(status) {
-  const current = { setup: 0, preparing: 0, play: 1, analysing: 2, results: 3 }[status];
-  const steps = ["setup", "play", "analysis", "results"];
-  return `<span class="crumbs" aria-label="Game stage: ${esc(status)}">` + steps.map((label, i) =>
-    `<span class="${i === current ? "current" : ""}" ${i === current ? 'aria-current="step"' : ""}>${label}</span>`)
-    .join('<span class="sep" aria-hidden="true">&gt;</span>') + "</span>";
-}
-
 // A series across runs as a tiny line; null where there's no value
 function sparkline(values, width = 120, height = 28, label = "across runs") {
   const pts = values.map((v, i) => [i, v]).filter(([, v]) => v != null);

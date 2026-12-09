@@ -28,10 +28,6 @@ nav { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
 /* .muted, .small and .big mark secondary, fine-print and headline-number text in the markup: unstyled for now */
 .pill { border: var(--line); padding: 0 4px; white-space: nowrap; }
 
-/* Game status breadcrumbs: setup > play > analysis > results, the current one underlined */
-.crumbs { white-space: nowrap; }
-.crumbs .sep { margin: 0 .3em; }
-.crumbs .current { text-decoration: underline; }
 
 /* Forms */
 label { display: block; margin: 8px 0 3px; }
