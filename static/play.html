@@ -6,7 +6,7 @@
 <title>Your group</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="play">
 <!-- Play: the agent timeline, fixed under the consultation bar while the page scrolls behind it -->
 <section id="s-timeline" class="tl-strip hidden" aria-label="Timeline">
   <div class="timeline" id="timeline"></div>
@@ -17,6 +17,7 @@
       <span><span class="tl-key submitted"></span> agent (successful)</span>
       <span><span class="tl-key aside"></span> agent (spam filtered)</span>
       <span><span class="tl-key-event"></span> event/news</span>
+      <span><span class="tl-key-run"></span> analysis</span>
     </span>
     <button type="button" class="secondary hidden" id="tl-follow">Current time</button>
   </div>
@@ -24,11 +25,10 @@
 </section>
 <main>
   <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
-  <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs"></span></div>
+  <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs" class="hidden"></span></div>
   <p class="muted hidden" id="group-line"></p>
   <p class="msg bad" id="error"></p>
 
-  <div class="stats card" id="stats"></div>
 
   <!-- Setup: alignment -->
   <section id="s-alignment" class="hidden">
@@ -84,14 +84,14 @@
     <h2>Evidence</h2>
     <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
     <div id="evidence"></div>
-    <details class="card" id="add-evidence">
+    <details class="card" id="add-evidence" open>
       <summary>Add your own evidence</summary>
       <label for="ev-title">Title or source</label><input type="text" id="ev-title">
       <label for="ev-content">The evidence</label><textarea id="ev-content" style="min-height:100px"></textarea>
       <div class="row" style="margin-top:10px"><button type="button" id="ev-add">Add</button><span class="msg" id="ev-msg"></span></div>
     </details>
     <h3>Example submission</h3>
-    <p class="muted small">Written by one of your members with the evidence switched on now. It isn't submitted.</p>
+    <p class="muted small">Based on current evidence</p>
     <div class="card"><p class="prose" id="example"></p></div>
     <div id="start-box" class="hidden">
       <div class="row"><button type="button" id="start">Start my agents writing</button><span class="msg" id="start-msg"></span></div>
@@ -113,19 +113,16 @@
   <section id="s-align-play" class="hidden">
     <h2>Your alignment</h2>
     <form class="card" onsubmit="return false">
-      <label for="alignment-play">Your group, in your words <span class="muted small" id="align-version"></span></label>
-      <textarea id="alignment-play"></textarea>
+      <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
       <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Save the alignment</button><span class="msg" id="align-play-msg"></span></div>
-      <p class="muted small">Saving rewrites your agents still to write, apart from those whose traits you've changed. Your goal and evidence stay as they are.</p>
     </form>
   </section>
 
   <!-- Play: what the agents wrote -->
   <section id="s-agents" class="hidden">
     <h2>Your responses</h2>
-    <p class="muted small">"Evidence rich" marks a response the latest analysis found rich in evidence.</p>
+    <p class="response-counts" id="response-counts"></p>
     <div id="submissions"></div>
-    <div class="stats card" id="response-counts"></div>
   </section>
 
   <section id="s-out" class="hidden">
@@ -189,7 +186,7 @@ function render() {
   if (!$("#s-writing").classList.contains("hidden")) renderAnalysis();
   if (d.agents) { renderTimeline(); renderAgents(); }
   if (playing) renderAlignment();
-  stats();
+  responseCounts();
 }
 
 // ---------------------------------------------------------------- the agent timeline
@@ -227,16 +224,18 @@ function renderTimeline() {
     laneEnds[lane] = p.x;
     p.lane = lane;
   }
-  const top = 25, height = top + Math.max(laneEnds.length, 2) * 12 + 4;  // day labels, then events, then lanes of agents
+  const top = 25, lanesEnd = top + Math.max(laneEnds.length, 2) * 12, height = lanesEnd + 16;  // day labels, events, lanes of agents, analyses
   const days = Array.from({ length: Math.ceil(c.days) }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i + 1}</div>`).join("");  // each label at the start of its day
   const events = d.events.map((e, i) => `<button type="button" class="tl-event ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
       style="left:${x(e.day)}px" aria-label="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}" title="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}"></button>`).join("");
   const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
       data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 12}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
       title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
+  const runs = analysisTimes().map((t, i) => `<button type="button" class="tl-run ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
+      style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
   const nowX = x(gameDay(c));
   const empty = placed.length ? "" : `<p class="tl-empty muted small">Your agents appear here, at the times they'll write, once you start them.</p>`;
-  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}
+  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}${runs}
       <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
   renderSelection();
   if (follow) scrollToNow();
@@ -261,11 +260,27 @@ function moveNow() {  // every second: the now line, and the view with it
   placePopup();
 }
 
+// When the analysis runs: every interval from the start of play, and a final one when play ends
+function analysisTimes() {
+  const c = data.game.clock, step = data.game.run_interval_minutes * 60, out = [];
+  for (let t = c.play_started_at + step; t < c.play_ends_at - 1; t += step) out.push(t);
+  return [...out, c.play_ends_at];
+}
+
+function runText(i) {
+  const times = analysisTimes(), t = times[i], c = data.game.clock;
+  const when = `${clock(t)}, day ${dayNumber(dayOf(t), c.days)}`;
+  if (i === times.length - 1) return `Final analysis, when play ends (${when})`;
+  return t <= now() ? `Analysis at ${when}` : `Analysis due at ${when}`;
+}
+
 // The selected mark's detail, in a small popup at the mark; clicking elsewhere or Escape closes it
 function renderSelection() {
   const d = data, el = $("#tl-pop");
   let html = "";
-  if (selected?.[0] === "e") {
+  if (selected?.[0] === "r") {
+    if (analysisTimes()[+selected.slice(1)]) html = `<strong>${esc(runText(+selected.slice(1)))}</strong><br>The themes below update after each analysis.`;
+  } else if (selected?.[0] === "e") {
     const e = d.events[+selected.slice(1)];
     if (e) html = `<strong>Day ${dayNumber(e.day, d.game.clock.days)}: ${esc(e.title)}</strong><br>${esc(e.text)}`;
   } else if (selected) {
@@ -309,7 +324,6 @@ window.addEventListener("resize", () => data?.agents && renderTimeline());
 
 function renderAlignment() {
   const d = data;
-  $("#align-version").textContent = d.group.alignment_version > 1 ? `(version ${d.group.alignment_version})` : "";
   if (!alignDirty && document.activeElement !== $("#alignment-play")) $("#alignment-play").value = d.group.alignment || "";
 }
 
@@ -336,15 +350,10 @@ function enterPhase(phase) {
   }
 }
 
-function stats() {
-  const d = data, cells = [];  // the time and the day are in the consultation header
-  if (d.game.next_run_at) cells.push([clock(d.game.next_run_at), `next analysis (every ${d.game.run_interval_minutes} min)`]);
-  if (d.counts?.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
-  const html = cells => cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join("");
-  show("#stats", cells.length);
-  setHtml("#stats", html(cells));
-  // Under the responses: how many are written, and how many the screen set aside
-  if (d.counts) setHtml("#response-counts", html([[`${d.counts.submitted} / ${d.counts.agents}`, "responses written"], [d.counts.set_aside, "set aside by the screen"]]));
+// Under "Your responses": how many are written, and how many the screen took out, on one line
+function responseCounts() {
+  const n = data.counts;
+  if (n) setHtml("#response-counts", `${n.submitted}/${n.agents} written, ${n.set_aside} screened out`);
 }
 
 function renderAnalysis() {
@@ -475,7 +484,7 @@ $("#start").addEventListener("click", () => {
 
 load();
 setInterval(load, 3000);
-setInterval(() => { if (data) { stats(); moveNow(); } }, 1000);
+setInterval(() => { if (data) moveNow(); }, 1000);
 </script>
 </body>
 </html>

@@ -97,7 +97,7 @@ tr.selected { outline: 2px solid var(--fg); }
 .tl-strip { position: sticky; top: calc(1.25rem + 16px); z-index: 5; background: var(--bg); padding: 10px 16px 8px;
   border-bottom: 1px solid #000; }
 .tl-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; min-height: 1.6em; }
-.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: small; }
 .tl-keys > span { white-space: nowrap; }
 .tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: -1px; background: var(--bg); }
 .tl-key.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
@@ -105,6 +105,12 @@ tr.selected { outline: 2px solid var(--fg); }
 .tl-key.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
 .tl-key-event { display: inline-block; width: 0; height: 0; vertical-align: 0; border: 6px solid transparent; border-top: 9px solid var(--fg);
   border-bottom: 0; }
+/* An analysis: a T standing on the bottom of the timeline */
+.tl-run, .tl-key-run { position: absolute; width: 11px; height: 10px; padding: 0; margin-left: -5px; cursor: pointer; background: none;
+  border: 0; border-top: 3px solid var(--fg); }
+.tl-run::after, .tl-key-run::after { content: ""; position: absolute; left: 4px; top: 0; width: 3px; height: 7px; background: var(--fg); }
+.tl-key-run { position: relative; display: inline-block; margin-left: 0; vertical-align: -1px; cursor: default; }
+.tl-run.selected { outline: 2px solid var(--fg); outline-offset: 2px; }
 .tl-pop { position: absolute; z-index: 6; max-width: 360px; background: var(--bg); border: var(--line); padding: 8px 10px;
   box-shadow: 2px 2px 0 var(--fg); }
 .roster select { width: auto; max-width: 100%; }
@@ -140,3 +146,12 @@ tr.selected { outline: 2px solid var(--fg); }
 .consult-bar.open { padding-top: 14px; padding-bottom: 14px; }
 .consult-bar.open .consult-more { display: block; }
 body.dark .consult, body.dark .consult-bar { border-bottom: var(--line); }
+
+/* Play page sections: a heading and the note under it read as one block */
+main section h2, main section h3 { margin-bottom: 0; }
+main section :is(h2, h3) + p { margin-top: 0; }
+.response-counts { white-space: nowrap; }
+.msg.bad:empty { display: none; }  /* no error, no space */
+
+/* The play page: section headings the size of h3 */
+body.play main h2 { font-size: 1.17em; }
