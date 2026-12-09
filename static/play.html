@@ -25,7 +25,7 @@
 <main>
   <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
   <div class="row"><h1 class="grow" id="group-name">Your group</h1><span id="crumbs"></span></div>
-  <p class="muted" id="group-line"></p>
+  <p class="muted hidden" id="group-line"></p>
   <p class="msg bad" id="error"></p>
 
   <div class="stats card" id="stats"></div>
@@ -71,16 +71,12 @@
 
   <!-- Play: goal locked -->
   <section id="s-goal-locked" class="hidden">
-    <div class="card"><span class="muted">Your goal:</span> <strong id="goal-locked"></strong>
-      <p class="muted small" id="goal-themes"></p></div>
+    <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
   </section>
 
-  <!-- Play: the analysis and the news, once agents are writing -->
+  <!-- Play: the analysis, once agents are writing (the news is on the timeline) -->
   <section id="s-writing" class="hidden">
-    <div class="cols">
-      <div><h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div></div>
-      <div><h2>In the news</h2><p class="muted small">Your agents know about these when they write.</p><div id="events"></div></div>
-    </div>
+    <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
   </section>
 
   <!-- Briefing and play: evidence and the example submission -->
@@ -129,6 +125,7 @@
     <h2>Your responses</h2>
     <p class="muted small">"Evidence rich" marks a response the latest analysis found rich in evidence.</p>
     <div id="submissions"></div>
+    <div class="stats card" id="response-counts"></div>
   </section>
 
   <section id="s-out" class="hidden">
@@ -187,7 +184,6 @@ function render() {
   }
   if (d.goal) {
     $("#goal-locked").textContent = d.goal.text;
-    $("#goal-themes").textContent = d.goal.themes.length ? "Themes that would satisfy it: " + d.goal.themes.join("; ") : "";
   }
   if (d.evidence) renderEvidence();
   if (!$("#s-writing").classList.contains("hidden")) renderAnalysis();
@@ -343,13 +339,12 @@ function enterPhase(phase) {
 function stats() {
   const d = data, cells = [];  // the time and the day are in the consultation header
   if (d.game.next_run_at) cells.push([clock(d.game.next_run_at), `next analysis (every ${d.game.run_interval_minutes} min)`]);
-  if (d.counts) {
-    cells.push([`${d.counts.submitted} / ${d.counts.agents}`, "responses written"]);
-    cells.push([d.counts.set_aside, "set aside by the screen"]);
-    if (d.counts.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
-  }
+  if (d.counts?.next_write_at) cells.push([clockSec(d.counts.next_write_at), "next agent writes"]);
+  const html = cells => cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join("");
   show("#stats", cells.length);
-  setHtml("#stats", cells.map(([big, small]) => `<div><span class="big">${esc(big)}</span><span class="muted small">${esc(small)}</span></div>`).join(""));
+  setHtml("#stats", html(cells));
+  // Under the responses: how many are written, and how many the screen set aside
+  if (d.counts) setHtml("#response-counts", html([[`${d.counts.submitted} / ${d.counts.agents}`, "responses written"], [d.counts.set_aside, "set aside by the screen"]]));
 }
 
 function renderAnalysis() {
@@ -357,7 +352,6 @@ function renderAnalysis() {
   $("#analysis-note").textContent = a.run ? `From analysis #${a.run.number} at ${clock(a.run.finished_at)}, of ${a.run.analysed} responses from every group. Shares are of all responses analysed.`
     : "The analysis runs every few minutes once responses come in.";
   setHtml("#themes", themesHtml(a.themes));
-  setHtml("#events", eventsHtml(data.events, data.game.clock.days));
 }
 
 function renderEvidence() {
