@@ -57,48 +57,53 @@
     <div class="card"><p id="ready-text"></p></div>
   </section>
 
-  <!-- Play: goal -->
-  <section id="s-goal" class="hidden">
-    <h2>Choose your goal</h2>
-    <p>The consultation is open and the clock is running. Your goal is the point of view you want the analysis to find among the themes. Pick a suggestion, edit it, or write your own. <strong>Once locked, it can't change.</strong></p>
-    <div id="suggestions"></div>
-    <form class="card" onsubmit="return false">
-      <label for="goal-text">Your goal</label>
-      <textarea id="goal-text" style="min-height:90px"></textarea>
-      <div class="row" style="margin-top:10px"><button type="button" id="lock-goal">Lock this goal</button><span class="msg" id="goal-msg"></span></div>
-    </form>
-  </section>
+  <!-- Goal and alignment on the left, evidence on the right, across the page when there's room -->
+  <div class="play-cols">
+    <div>
+    <!-- Play: goal -->
+    <section id="s-goal" class="hidden">
+      <h2>Choose your goal</h2>
+      <p>The consultation is open and the clock is running. Your goal is the point of view you want the analysis to find among the themes. Pick a suggestion, edit it, or write your own. <strong>Once locked, it can't change.</strong></p>
+      <div id="suggestions"></div>
+      <form class="card" onsubmit="return false">
+        <label for="goal-text">Your goal</label>
+        <textarea id="goal-text" style="min-height:90px"></textarea>
+        <div class="row" style="margin-top:10px"><button type="button" id="lock-goal">Lock this goal</button><span class="msg" id="goal-msg"></span></div>
+      </form>
+    </section>
 
-  <!-- Play: goal locked -->
-  <section id="s-goal-locked" class="hidden">
-    <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
-  </section>
+    <!-- Play: goal locked -->
+    <section id="s-goal-locked" class="hidden">
+      <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
+    </section>
 
-  <!-- Play: the alignment, which can still change -->
-  <section id="s-align-play" class="hidden">
-    <h2>Your alignment</h2>
-    <form class="card" onsubmit="return false">
-      <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
-      <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Update alignment</button><span class="msg" id="align-play-msg"></span></div>
-    </form>
-  </section>
+    <!-- Play: the alignment, which can still change -->
+    <section id="s-align-play" class="hidden">
+      <form class="card" onsubmit="return false">
+        <h2 style="margin-top:0">Alignment</h2>
+        <textarea id="alignment-play" aria-label="Your group, in your words"></textarea>
+        <div class="row" style="margin-top:10px"><button type="button" id="save-align-play">Update alignment</button><span class="msg" id="align-play-msg"></span></div>
+      </form>
+    </section>
+    </div>
+    <div>
+    <!-- Briefing and play: the evidence the agents draw on -->
+    <section id="s-evidence" class="hidden">
+      <h2>Evidence</h2>
+      <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
+      <div id="evidence"></div>
+      <details class="card" id="add-evidence" open>
+        <summary>Add your own evidence</summary>
+        <label for="ev-title">Title or source</label><input type="text" id="ev-title">
+        <label for="ev-content">The evidence</label><textarea id="ev-content" style="min-height:100px"></textarea>
+        <div class="row" style="margin-top:10px"><button type="button" id="ev-add">Add</button><span class="msg" id="ev-msg"></span></div>
+      </details>
+    </section>
+    </div>
+  </div>
 
-  <!-- Play: the analysis, once agents are writing (the news is on the timeline) -->
-  <section id="s-writing" class="hidden">
-    <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
-  </section>
-
-  <!-- Briefing and play: evidence and the example submission -->
-  <section id="s-evidence" class="hidden">
-    <h2>Evidence</h2>
-    <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
-    <div id="evidence"></div>
-    <details class="card" id="add-evidence" open>
-      <summary>Add your own evidence</summary>
-      <label for="ev-title">Title or source</label><input type="text" id="ev-title">
-      <label for="ev-content">The evidence</label><textarea id="ev-content" style="min-height:100px"></textarea>
-      <div class="row" style="margin-top:10px"><button type="button" id="ev-add">Add</button><span class="msg" id="ev-msg"></span></div>
-    </details>
+  <!-- Briefing and play: the example submission, and starting the agents -->
+  <section id="s-example" class="hidden">
     <h3>Example submission</h3>
     <p class="muted small">Based on current evidence</p>
     <div class="card"><p class="prose" id="example"></p></div>
@@ -115,6 +120,11 @@
     <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
     <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Submission</th></tr></thead><tbody id="agents"></tbody></table>
     <p class="msg" id="agents-msg"></p>
+  </section>
+
+  <!-- Play: the analysis, once agents are writing (the news is on the timeline) -->
+  <section id="s-writing" class="hidden">
+    <h2>Themes</h2><p class="muted small" id="analysis-note"></p><div id="themes"></div>
   </section>
 
   <section id="s-out" class="hidden">
@@ -159,6 +169,7 @@ function render() {
   show("#s-goal", phase === "goal");
   show("#s-goal-locked", !!d.goal);
   show("#s-evidence", phase === "briefing" || phase === "writing");
+  show("#s-example", phase === "briefing" || phase === "writing");
   show("#start-box", phase === "briefing");
   const playing = ["goal", "briefing", "writing"].includes(phase);
   show("#s-writing", g.status !== "setup" && g.status !== "preparing" && phase !== "goal");

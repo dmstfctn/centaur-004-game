@@ -159,3 +159,12 @@ a.show-response { color: #00e; white-space: nowrap; }
 .has-response > td { border-bottom: 0; }  /* the agent's row and its open response read as one */
 .response-row > td { border-bottom: var(--line); padding-top: 0; }
 .response-row .card { contain: inline-size; }  /* an open response doesn't widen the table's columns */
+
+/* The play page's width: the usual centred column, except goal and alignment beside the evidence, which take half
+   the page each when there's room and the evidence is showing; otherwise they stack in the centred column */
+body.play main { max-width: none; }
+body.play main > * { max-width: 1068px; margin-left: auto; margin-right: auto; }
+@media (min-width: 900px) {
+  body.play main > .play-cols:has(#s-evidence:not(.hidden)) { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .play-cols:has(#s-evidence:not(.hidden)) #s-evidence > h2 { margin-top: 25px; }  /* level with the heading in the goal box */
+}
