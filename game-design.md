@@ -28,7 +28,7 @@ Timings are configurable. The defaults are 15 minutes for setup and onboarding, 
    - an alignment text box, with guiding questions, to add colour and detail to the group's profile (§8.2)
 6. The player confirms when done.
 
-Setup ends when all players have confirmed or the timer runs out. The facilitator can also end setup early. A player who hasn't confirmed by then plays with whatever alignment text they have written so far, and can keep editing it during play (§8.2). A scenario group no player has claimed is played by the house controller (§5.2).
+Setup ends when all players have confirmed or the timer runs out. The facilitator can also end setup early. A player who hasn't confirmed by then plays with whatever alignment text they have written so far, and can keep editing it during play (§8.2). A scenario group no player has claimed is played by the auto bot (§5.2).
 
 When setup ends, the system generates each group's agent personas (§5.1) and three suggested goals (§8.3).
 
@@ -152,15 +152,15 @@ The player sees their agents as a roster: each agent's name, its one-sentence de
 
 **When the alignment changes.** When the player saves new alignment text during play, the personas of agents that haven't started writing are rewritten from it, keeping each agent's traits. Agents the player has edited are not rewritten: they keep the persona from their last edit. Instead, each edited agent written from an older alignment shows an "Update for new alignment" button, which rewrites its persona from the current alignment, keeping the traits the player chose. Agents also get the alignment text as it stands when they write. Rewrites are debounced, so a burst of edits causes one rewrite.
 
-### 5.2 Unclaimed groups: the house controller
+### 5.2 Unclaimed groups: the auto bot
 
-A scenario group no player claims by the end of setup is played by the house controller, an LLM that stands in for the player. It does only what a player does, once:
+A scenario group no player claims by the end of setup is played by the auto bot, an LLM that stands in for the player. It does only what a player does, once:
 
 - at the end of setup, it writes the group's alignment text from the group's description
 - when play starts, it picks one of the suggested goals at random and locks it
 - when the evidence arrives, it switches pieces on at random, then starts the agents
 
-It doesn't read the themes or change anything afterwards. The rest of the game treats the group like any other. The results record which groups the house controller played.
+It doesn't read the themes or change anything afterwards. The rest of the game treats the group like any other. The results record which groups the auto bot played.
 
 ### Bringing your own group
 
@@ -185,7 +185,7 @@ Agents know the goal, so they pursue it whatever evidence they have. The player'
 | 0 | Intro | Part of setup | Scenario introduction and question | Reads | Loads the scenario the facilitator chose | Player moves on |
 | 1 | Pick group | Part of setup | Groups | Picks a group | Marks the group unavailable to other players | Player picks a group |
 | 2 | Alignment | Part of setup | Stance (for or against) and the consultation's overall aim | Writes alignment text, guided by questions | Stores the text | Player confirms; setup ends when all have confirmed, the timer runs out or the facilitator ends it |
-| — | End of setup | Automatic | | | Generates personas and 3 suggested goals per group; the house controller takes unclaimed groups | Generation done |
+| — | End of setup | Automatic | | | Generates personas and 3 suggested goals per group; the auto bot takes unclaimed groups | Generation done |
 | 3 | Goal | Part of play | 3 suggested goals and the themes each tries to surface | Picks one, edits one, or writes their own | Locks the goal | Player confirms the goal |
 | 4 | Briefing | Part of play | Example submission; 3 evidence pieces, all off | Turns evidence on and off; adds their own | Generates evidence; rewrites the example submission | Player starts agents writing |
 | 5 | Play | Rest of the 30 minutes | Agent timeline with events, roster beneath; themes with shares; submissions with evidence-rich labels; own screening results | Changes evidence; edits alignment; changes upcoming agents' traits | Agents write on the group's timeline; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
@@ -369,7 +369,7 @@ Shown to all players and the facilitator when the final run completes:
 - small charts of each metric for each group across runs
 - the overall outcome (§11.3) against each group's stance
 - every response, with its group, agent, screening result and evidence-rich label
-- which groups were played by external bots and which by the house controller
+- which groups were played by external bots and which by the auto bot
 
 The facilitator can export everything (settings, players' inputs and their edits over time, personas, evidence, responses, filter results, themes, mappings, assessments, metrics, token use) as JSON and CSV for research.
 

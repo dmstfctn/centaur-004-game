@@ -1,6 +1,6 @@
 # Centaur Games
 
-Centaur Games (working title) is a web-based multiplayer simulation game currently under construction. The game currently consists of a single scenario and a prototype of the base mechanics which run under the guidance of a game facilitator. Each player runs a group (parents, gamers, an industry body…) with a starting stance on a UK Government consultation question. They describe their group, choose a goal, pick the evidence their AI agents, one per member of the group, use to write responses, and shape individual agents by changing their traits. Groups nobody picks are played by a simple house controller. Every few minutes [themefinder](https://pypi.org/project/themefinder/) analyses everything written and finds the themes. See [game-design.md](game-design.md) for the design.
+Centaur Games (working title) is a web-based multiplayer simulation game currently under construction. The game currently consists of a single scenario and a prototype of the base mechanics which run under the guidance of a game facilitator. Each player runs a group (parents, gamers, an industry body…) with a starting stance on a UK Government consultation question. They describe their group, choose a goal, pick the evidence their AI agents, one per member of the group, use to write responses, and shape individual agents by changing their traits. Groups nobody picks are played by a simple auto bot. Every few minutes [themefinder](https://pypi.org/project/themefinder/) analyses everything written and finds the themes. See [game-design.md](game-design.md) for the design.
 
 ## Setup
 
@@ -30,9 +30,9 @@ For local testing, `GAME_DATABASE=var/test.db` uses a separate database, and `AD
 
 ## How a game runs
 
-1. **Setup** (15 min): players pick groups and write their alignment. Setup ends when everyone has confirmed, the time runs out, or the facilitator ends it. Groups nobody picked go to the house controller.
-2. **Preparing** (seconds): the system writes the house controller's alignment for its groups, each group's personas (traits drawn from `[game.personas]`, the rest by an LLM) and three suggested goals. Evidence for each suggestion (an academic study, a newspaper article and a rumour) is written in the background.
-3. **Play** (30 min): players lock a goal, switch evidence on (none is on at first) and start their agents. Each agent writes once, at a time on its group's pace curve (low to high, random spikes per group, spikes at world events). Players can change an agent's traits until it writes (the rest of its persona is rewritten to fit) and change the alignment (agents still to write are rewritten from it, except those the player changed, which offer an update). The house controller locks a random suggested goal, switches on random evidence and starts its agents. Responses are screened for junk on arrival; the analysis runs every 5 minutes.
+1. **Setup** (15 min): players pick groups and write their alignment. Setup ends when everyone has confirmed, the time runs out, or the facilitator ends it. Groups nobody picked go to the auto bot.
+2. **Preparing** (seconds): the system writes the auto bot's alignment for its groups, each group's personas (traits drawn from `[game.personas]`, the rest by an LLM) and three suggested goals. Evidence for each suggestion (an academic study, a newspaper article and a rumour) is written in the background.
+3. **Play** (30 min): players lock a goal, switch evidence on (none is on at first) and start their agents. Each agent writes once, at a time on its group's pace curve (low to high, random spikes per group, spikes at world events). Players can change an agent's traits until it writes (the rest of its persona is rewritten to fit) and change the alignment (agents still to write are rewritten from it, except those the player changed, which offer an update). The auto bot locks a random suggested goal, switches on random evidence and starts its agents. Responses are screened for junk on arrival; the analysis runs every 5 minutes.
 4. **Final analysis**: once the last responses are written and screened, a final run analyses everything, scores each group and works out whether the consultation came out for or against.
 5. **Results**: themes, outcome, each group's metrics across runs, goals, alignments, evidence, personas and every response.
 
@@ -40,7 +40,7 @@ For local testing, `GAME_DATABASE=var/test.db` uses a separate database, and `AD
 
     uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
 
-Drives a running server (local or deployed) through its API: the facilitator creates a game, simulated players pick all but the last of the scenario's groups through the join link (the house controller plays the last), and an external bot asks to join with its own group, which the facilitator approves. One player takes a suggested goal, switches on all but the rumour, and changes its alignment after the first run; one writes its own goal, switches on only the rumour and adds its own evidence; the bot changes an agent's traits, switches everything on, then after the first run changes its alignment, cuts its evidence to two pieces and updates the changed agent. Every model runs on gpt-4.1-mini unless `--full`. It waits for the results and reports each run's time and cost, the metrics, the outcome, screening and near-duplicates by group, and the spend (written to `var/sim-<time>.json`). The admin password comes from `ADMIN_PASSWORD`, `.env` or a prompt.
+Drives a running server (local or deployed) through its API: the facilitator creates a game, simulated players pick all but the last of the scenario's groups through the join link (the auto bot plays the last), and an external bot asks to join with its own group, which the facilitator approves. One player takes a suggested goal, switches on all but the rumour, and changes its alignment after the first run; one writes its own goal, switches on only the rumour and adds its own evidence; the bot changes an agent's traits, switches everything on, then after the first run changes its alignment, cuts its evidence to two pieces and updates the changed agent. Every model runs on gpt-4.1-mini unless `--full`. It waits for the results and reports each run's time and cost, the metrics, the outcome, screening and near-duplicates by group, and the spend (written to `var/sim-<time>.json`). The admin password comes from `ADMIN_PASSWORD`, `.env` or a prompt.
 
 ## Deploy
 
@@ -52,8 +52,8 @@ To Hetzner Cloud, with Caddy for HTTPS: see [deploy/README.md](deploy/README.md)
 ## Code
 
 - `game/games.py`: games, groups and every player and GM action; the phases
-- `game/engine.py`: everything that happens by itself: preparing, the house controller, persona rewrites, agents writing, screening, runs, the final run
-- `game/generation.py`: personas, the house controller's alignment, suggested goals, evidence, and the agents' responses
+- `game/engine.py`: everything that happens by itself: preparing, the auto bot, persona rewrites, agents writing, screening, runs, the final run
+- `game/generation.py`: personas, the auto bot's alignment, suggested goals, evidence, and the agents' responses
 - `game/timeline.py`: game days, world events and the pace curve
 - `game/analysis.py`: one run: near-duplicates, themefinder, detail detection, theme tracking, goal assessment, metrics
 - `game/pipeline.py`: themefinder's steps

@@ -7,7 +7,7 @@ Where the build stands, for whoever picks it up next. The design is [game-design
 Every part of the design (version 3) is built and runs end to end:
 
 - Setup (join, pick a group, alignment), preparing (personas, three suggested goals, evidence in the background), play (goal, briefing with the example submission, agents writing on the pace curve, world events), screening on arrival, analysis runs every few minutes, the final run, and results.
-- Version 3: the house controller for unclaimed groups; the alignment editable through play, with personas of agents still to write rewritten from it; agents' traits editable by the player (persona rewritten to fit) and "Update for new alignment" for changed agents; the agent timeline with the roster beneath it; three pieces of evidence (academic study, newspaper article, rumour), all off at first; rumours as leads for agents' own evidence; "evidence rich" labels on the player's responses; the facilitator's and results pages white on black; the question in bold at 1.2em with a 3px rule.
+- Version 3: the auto bot for unclaimed groups; the alignment editable through play, with personas of agents still to write rewritten from it; agents' traits editable by the player (persona rewritten to fit) and "Update for new alignment" for changed agents; the agent timeline with the roster beneath it; three pieces of evidence (academic study, newspaper article, rumour), all off at first; rumours as leads for agents' own evidence; "evidence rich" labels on the player's responses; the facilitator's and results pages white on black; the question in bold at 1.2em with a 3px rule.
 - The GM's page, the player's page, the results page, the bot API with its instructions at `/bots`, the export (JSON and CSV zip), and `/styleguide`.
 - `game.simulate` plays a whole game through the HTTP API: three simulated players on the scenario's groups and one external bot with its own group.
 
@@ -15,7 +15,7 @@ Tested:
 
 - Two simulated games on gpt-4.1-mini (1 min setup, 5 min play, 8 agents per group, runs every 2 min): every run done, no bot or server errors, about $0.08 each.
 - One game played by hand in the browser as a player, through every phase from joining to results, with the GM page alongside.
-- Version 3: two simulated games on gpt-4.1-mini (1 min setup, 6 min play, 8 agents per group, runs every 2 min), with the house controller on one group, trait changes, an alignment change after run 1 and an "update for new alignment"; no errors, about $0.10 each. One game played by hand in the browser (one player, two house groups), checking the timeline, the roster's trait changes, the alignment change, the update button, evidence-rich labels, and the dark facilitator and results pages.
+- Version 3: two simulated games on gpt-4.1-mini (1 min setup, 6 min play, 8 agents per group, runs every 2 min), with the auto bot on one group, trait changes, an alignment change after run 1 and an "update for new alignment"; no errors, about $0.10 each. One game played by hand in the browser (one player, two auto bot groups), checking the timeline, the roster's trait changes, the alignment change, the update button, evidence-rich labels, and the dark facilitator and results pages.
 - Total test spend so far: about $0.55 of the $5 allowed.
 
 ## Decisions made during the build
@@ -49,7 +49,7 @@ These aren't spelled out in the design and were judgement calls:
 - **Alignment rewrites** wait `[game.agents] rewrite_delay_seconds` (5) after the last change, then rewrite every agent still to write that the player hasn't changed, in one go. Every version of the alignment is in `alignment_log`, every rewrite in `agent_edits`.
 - **Editing the alignment in setup** is allowed through the API after confirming, but the page only offers it again once play starts.
 - **The example submission** is cached per active evidence, alignment version and the first agent's persona, so it's rewritten when any of them changes.
-- **The house controller** writes its group's alignment with an LLM at the end of setup (before the personas), then in play locks a random suggestion, switches on a random, non-empty selection of the evidence and starts the agents at once. It has no token.
+- **The auto bot** (called the house controller in the code: `groups.house`, `house_moves`, `house_alignment`) writes its group's alignment with an LLM at the end of setup (before the personas), then in play locks a random suggestion, switches on a random, non-empty selection of the evidence and starts the agents at once. It has no token.
 - **Rumours.** An agent that takes up a rumour must first name the source it found (`followed_up` in its structured answer, stored as `submissions.source_found` and shown with the response), then cite it; that counts as evidence of its own. Without the separate field, gpt-4.1-mini mostly repeated the rumour. Take-up is still low on mini (1 to 2 of 8 agents with a rumour on): check on gpt-4.1.
 - **Evidence types** are fixed in order and the type stored is the one asked for, whatever the model calls it, so the rumour is always labelled `rumour`.
 - **Database changes** are added to an existing database on start (new columns and tables only).

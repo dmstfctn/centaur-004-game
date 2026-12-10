@@ -98,6 +98,30 @@ function themeHtml(t, max) {
   </div>`;
 }
 
+// The themes, one line each: label, change since the last analysis, share across runs, share now. Click for the
+// description.
+function compactThemesHtml(themes) {
+  if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
+  const max = Math.max(...themes.map(t => t.share), 0.01);
+  return themes.map(t => {
+    const h = t.history || [], prev = h.length > 1 ? h[h.length - 2] : null;
+    const change = (t.new ? ' <span class="pill">new</span>' : prev == null ? "" : changeHtml(t.share - prev))
+      + (t.position ? ` <span class="pill">${esc(t.position)}</span>` : "");
+    return `<details class="theme compact"><summary>
+        <span><span class="label">${esc(t.label)}</span>${change}</span>
+        <span class="spark-cell">${sparkline(h, 120, 20, "share across runs")}</span>
+        <span class="num">${pct(t.share)}<span class="bar"><span style="width:${(t.share / max * 100).toFixed(1)}%"></span></span></span>
+      </summary><p class="desc small">${esc(t.description)}</p></details>`;
+  }).join("");
+}
+
+function changeHtml(d) {
+  const pts = Math.abs(d * 100);
+  if (pts < 0.05) return ' <span class="change muted small" title="no change since the last analysis">–</span>';
+  const up = d > 0;
+  return ` <span class="change small" title="${up ? "up" : "down"} ${pts.toFixed(1)} points since the last analysis">${up ? "▲" : "▼"} ${pts.toFixed(1)}</span>`;
+}
+
 function themesHtml(themes) {
   if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
   const max = Math.max(...themes.map(t => t.share), 0.01);
