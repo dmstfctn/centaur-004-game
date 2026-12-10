@@ -176,7 +176,9 @@ function consultShow() {
   else consult.header.scrollIntoView({ behavior: "smooth" });
 }
 
-function consultation(scenario, clock) {
+// The consultation section and its bar go first on the page, or after `after`; `fixedAbove` is a bar that stays
+// at the top of the screen above them (the facilitator's), so the one-line bar shows once the section is behind it
+function consultation(scenario, clock, after = null, fixedAbove = null) {
   if (!consult) {
     const header = document.createElement("header");
     header.className = "consult";
@@ -190,7 +192,7 @@ function consultation(scenario, clock) {
     bar.setAttribute("aria-expanded", "false");
     bar.title = "Show the consultation in full";
     bar.innerHTML = consultInner(true);
-    document.body.prepend(header, bar);
+    if (after) after.after(header, bar); else document.body.prepend(header, bar);
     consult = { header, bar, clock: null, openedAt: 0 };
 
     const setOpen = on => {
@@ -208,7 +210,7 @@ function consultation(scenario, clock) {
     new IntersectionObserver(([e]) => {
       bar.hidden = e.isIntersecting;
       if (e.isIntersecting) setOpen(false);
-    }).observe(header);
+    }, { rootMargin: `-${fixedAbove?.offsetHeight || 0}px 0px 0px 0px` }).observe(header);
     setInterval(consultTick, 1000);
   }
   for (const el of [consult.header, consult.bar]) {

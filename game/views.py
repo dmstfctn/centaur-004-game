@@ -155,7 +155,9 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
         active["log"] = unjs(active["log"], [])
     return {
         "game": {**{k: g[k] for k in ("id", "title", "question", "status", "join_code", "created_at", "skip_next", "error")},
-                 "clock": G.clock(g), "next_run_at": next_run_at(g), "settings": g["settings"]},
+                 "clock": G.clock(g), "next_run_at": next_run_at(g), "settings": g["settings"],
+                 "scenario": G.scenario_public(g)},
+        "timeline_window_days": g["settings"]["timeline"]["window_days"],
         "groups": groups,
         "events": all_("SELECT day, at, title, text FROM events WHERE game_id = ? ORDER BY day", game_id),
         "runs": runs,

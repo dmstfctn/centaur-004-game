@@ -6,7 +6,42 @@
 <title>Facilitator</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="dark">
+<body class="dark admin">
+<!-- The top bar: the page, the game shown, a new game, logging out. The consultation section goes under it -->
+<div id="top" class="hidden">
+  <nav class="admin-top" id="admin-top"><strong>Facilitator</strong>
+    <label for="game-select">Game</label><select id="game-select"></select>
+    <button type="button" class="secondary" id="new-game-btn" style="margin-left:auto" aria-expanded="false" aria-controls="new-game">New game</button>
+    <button type="button" class="secondary" id="logout">Log out</button></nav>
+  <section class="admin-new hidden" id="new-game" aria-label="New game"><div>
+    <h2>New game</h2>
+    <label for="ng-scenario">Scenario</label><select id="ng-scenario"></select>
+    <div class="settings">
+      <div><label for="ng-setup">Setup minutes</label><input type="number" id="ng-setup" min="0.5" step="0.5"></div>
+      <div><label for="ng-play">Play minutes</label><input type="number" id="ng-play" min="1" step="0.5"></div>
+      <div><label for="ng-agents">Agents per group</label><input type="number" id="ng-agents" min="1" max="100"></div>
+      <div><label for="ng-interval">Analysis every (minutes)</label><input type="number" id="ng-interval" min="0.5" step="0.5"></div>
+    </div>
+    <label><input type="checkbox" id="ng-mini"> Every model on gpt-4.1-mini (for tests)</label>
+    <div class="row" style="margin-top:10px"><button type="button" id="ng-create">Create game</button><span class="msg" id="ng-msg"></span></div>
+    <p class="muted small">Other settings come from config.toml and the scenario's overrides.</p>
+  </div></section>
+</div>
+
+<!-- The timeline: now, every world event and every analysis, whether or not they've happened yet -->
+<section id="s-timeline" class="tl-strip hidden" aria-label="Timeline">
+  <div class="timeline" id="timeline"></div>
+  <div class="tl-foot">
+    <span class="tl-keys small">
+      <span><span class="tl-key-event"></span> event/news</span>
+      <span><span class="tl-key-event" style="opacity:.35"></span> event to come</span>
+      <span><span class="tl-key-run"></span> analysis</span>
+    </span>
+    <button type="button" class="secondary hidden" id="tl-follow">Current time</button>
+  </div>
+  <div class="tl-pop small hidden" id="tl-pop" aria-live="polite"></div>
+</section>
+
 <main>
   <form class="card hidden" id="login" onsubmit="return false">
     <h1 style="margin-top:0">Facilitator</h1>
@@ -15,31 +50,13 @@
   </form>
 
   <div id="app" class="hidden">
-    <nav><strong>Facilitator</strong><span class="grow"></span>
-      <label for="game-select" style="margin:0">Game</label><select id="game-select" style="width:auto"></select>
-      <button type="button" class="secondary" id="logout">Log out</button></nav>
     <p class="msg bad" id="error"></p>
-
-    <details class="card" id="new-game">
-      <summary>New game</summary>
-      <label for="ng-scenario">Scenario</label><select id="ng-scenario"></select>
-      <div class="settings">
-        <div><label for="ng-setup">Setup minutes</label><input type="number" id="ng-setup" min="0.5" step="0.5"></div>
-        <div><label for="ng-play">Play minutes</label><input type="number" id="ng-play" min="1" step="0.5"></div>
-        <div><label for="ng-agents">Agents per group</label><input type="number" id="ng-agents" min="1" max="100"></div>
-        <div><label for="ng-interval">Analysis every (minutes)</label><input type="number" id="ng-interval" min="0.5" step="0.5"></div>
-      </div>
-      <label><input type="checkbox" id="ng-mini"> Every model on gpt-4.1-mini (for tests)</label>
-      <div class="row" style="margin-top:10px"><button type="button" id="ng-create">Create game</button><span class="msg" id="ng-msg"></span></div>
-      <p class="muted small">Other settings come from config.toml and the scenario's overrides.</p>
-    </details>
+    <p class="muted" id="no-game">No game yet: create one with New game, above.</p>
 
     <div id="game" class="hidden">
-      <div class="row"><h1 class="grow" id="g-title"></h1></div>
-      <p class="question" id="g-question"></p>
       <div class="card">
-        <div class="row">
-          <div class="grow"><span class="big" id="g-time"></span><p class="muted small" id="g-times"></p></div>
+        <div class="admin-controls">
+          <p class="muted small" id="g-times" style="margin:0"></p>
           <div class="controls row">
             <button type="button" class="secondary" data-action="end_setup">End setup now</button>
             <button type="button" class="danger" data-action="end_play">End play now</button>
@@ -50,18 +67,18 @@
         <p class="msg" id="g-msg"></p>
         <p class="msg bad hidden" id="g-error"></p>
       </div>
-      <div class="card">
+
+      <section id="s-groups">
+        <h2>Groups</h2>
         <p><span class="muted">Join link for players:</span></p>
         <pre id="join-link"></pre>
         <p class="small"><a id="results-link">Results page</a> · <a id="export-json">Export JSON</a> · <a id="export-zip">Export CSV (zip)</a> · <a id="bots-link">Bot instructions</a></p>
-      </div>
-
-      <h2>Groups</h2>
-      <table>
-        <thead><tr><th>Group</th><th>Phase</th><th>Agents</th><th class="num">Responses</th><th class="num">Screened out</th><th>Goal</th><th></th></tr></thead>
-        <tbody id="groups"></tbody>
-      </table>
-      <pre class="hidden" id="token-out"></pre>
+        <table>
+          <thead><tr><th>Group</th><th>Phase</th><th>Agents</th><th class="num">Responses</th><th class="num">Screened out</th><th>Goal</th><th></th></tr></thead>
+          <tbody id="groups"></tbody>
+        </table>
+        <pre class="hidden" id="token-out"></pre>
+      </section>
 
       <h2>Scores</h2>
       <table>
@@ -77,11 +94,9 @@
       </table>
       <div id="run-detail"></div>
 
-      <div class="cols">
-        <div><h2>World events</h2><div id="events"></div></div>
-        <div><h2>Spend</h2><table><tbody id="spend"></tbody></table>
-          <p class="muted small">Estimated from token counts and the prices in config.toml.</p></div>
-      </div>
+      <h2>Spend</h2>
+      <table><tbody id="spend"></tbody></table>
+      <p class="muted small">Estimated from token counts and the prices in config.toml.</p>
     </div>
   </div>
 </main>
@@ -89,6 +104,7 @@
 <script src="/static/common.js"></script>
 <script>
 let state = null, gameId = null, selectedRun = null;
+let follow = true, autoScroll = null, selected = null;  // the timeline: following now, and the mark whose popup is open
 
 async function load() {
   try {
@@ -103,7 +119,21 @@ async function load() {
   render();
 }
 
-function show(app) { $("#app").classList.toggle("hidden", !app); $("#login").classList.toggle("hidden", app); }
+function show(app) {
+  for (const id of ["#app", "#top"]) $(id).classList.toggle("hidden", !app);
+  if (app) placeTopBar();
+  $("#login").classList.toggle("hidden", app);
+  if (!app) $("#s-timeline").classList.add("hidden");
+}
+
+// The top bar stays at the top of the screen; the consultation bar and the timeline stay under it
+function placeTopBar() { document.body.style.setProperty("--top-h", $("#admin-top").offsetHeight + "px"); }
+addEventListener("resize", placeTopBar);
+
+function openNewGame(on) {
+  $("#new-game").classList.toggle("hidden", !on);
+  $("#new-game-btn").setAttribute("aria-expanded", String(on));
+}
 
 function render() {
   const sel = $("#game-select");
@@ -117,12 +147,12 @@ function render() {
   }
   const v = state.view;
   $("#game").classList.toggle("hidden", !v);
-  if (!v) { $("#new-game").open = true; return; }
+  $("#no-game").classList.toggle("hidden", !!v);
+  if (!v) { openNewGame(true); $("#s-timeline").classList.add("hidden"); return; }
   gameId = v.game.id;
   sel.value = gameId;
   const g = v.game, c = g.clock;
-  $("#g-title").textContent = g.title;
-  $("#g-question").textContent = g.question;
+  consultation(g.scenario, c, $("#top"), $("#admin-top"));
   $("#join-link").textContent = `${state.base_url}/join/${g.join_code}`;
   $("#results-link").href = `/results/${g.id}`;
   $("#export-json").href = `/api/export/${g.id}.json`;
@@ -166,16 +196,140 @@ function render() {
       <td class="num">${r.analysed ?? ""}</td><td class="num">${r.cost != null ? "$" + r.cost.toFixed(3) : ""}</td></tr>`).join("")
     : '<tr><td colspan="6" class="muted">None yet</td></tr>');
 
-  setHtml("#events", v.events.length ? `<ul class="events">${v.events.map(e => `<li><span class="muted small">Day ${e.day.toFixed(1)}${e.at ? " · " + clock(e.at) : ""}</span>
-      <strong>${esc(e.title)}</strong><br><span class="small">${esc(e.text)}</span></li>`).join("")}</ul>` : '<p class="muted">None in this scenario.</p>');
+  renderTimeline();
   setHtml("#spend", Object.entries(v.spend.by_purpose).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">$${x.toFixed(3)}</td></tr>`).join("")
     + `<tr><td><strong>Total</strong></td><td class="num"><strong>$${v.spend.total.toFixed(3)}</strong></td></tr>`);
-  tick();
 }
 
-function tick() {
-  if (state?.view) $("#g-time").textContent = timeLeft(state.view.game.clock);
+// ---------------------------------------------------------------- the timeline, as on the player's page, with every
+// world event and analysis on it from the start of play (those still to come faded)
+
+function dayOf(t) {
+  const c = state.view.game.clock;
+  return (t - c.play_started_at) / (c.play_ends_at - c.play_started_at) * c.days;
 }
+
+// When the analysis runs: every interval from the start of play, and a final one when play ends
+function analysisTimes() {
+  const g = state.view.game, c = g.clock, step = g.settings.runs.interval_minutes * 60, out = [];
+  for (let t = c.play_started_at + step; t < c.play_ends_at - 1; t += step) out.push(t);
+  return [...out, c.play_ends_at];
+}
+
+// The run that went with an analysis time: the final run for the last, otherwise the run started nearest to it
+function runAt(i) {
+  const times = analysisTimes(), t = times[i], v = state.view, half = v.game.settings.runs.interval_minutes * 30;
+  const runs = v.runs.filter(r => r.status !== "skipped");
+  if (i === times.length - 1) return runs.find(r => r.final);
+  return runs.find(r => !r.final && Math.abs(r.started_at - t) < half);
+}
+
+function runText(i) {
+  const times = analysisTimes(), t = times[i], c = state.view.game.clock;
+  const when = `${clock(t)}, day ${dayNumber(dayOf(t), c.days)}`;
+  if (i === times.length - 1) return `Final analysis, when play ends (${when})`;
+  return t <= now() ? `Analysis at ${when}` : `Analysis due at ${when}`;
+}
+
+function eventDay(e) { return e.at ? dayOf(e.at) : e.day; }
+
+function renderTimeline() {
+  const v = state.view, c = v.game.clock, box = $("#timeline");
+  $("#s-timeline").classList.toggle("hidden", !c.play_started_at);
+  if (!c.play_started_at) return;
+  const win = Math.min(v.timeline_window_days, c.days);
+  const perDay = box.clientWidth / win, width = c.days * perDay;
+  const x = day => Math.max(0, Math.min(width, day * perDay));
+  const lanesEnd = 25 + 2 * 12, height = lanesEnd + 16;  // day labels, events, room, analyses
+  const days = Array.from({ length: Math.ceil(c.days) }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i + 1}</div>`).join("");
+  const events = v.events.map((e, i) => {
+    const label = `Day ${dayNumber(eventDay(e), c.days)}: ${e.title}`;
+    return `<button type="button" class="tl-event ${e.at && e.at <= now() ? "" : "upcoming"} ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
+      style="left:${x(eventDay(e))}px" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
+  }).join("");
+  const times = analysisTimes(), done = v.runs.filter(r => r.status === "done");
+  const finished = done.length ? Math.max(...done.map(r => r.finished_at)) : null;
+  const latest = finished ? times.findLastIndex(t => t <= finished + 1) : -1;
+  const runs = times.map((t, i) => `<button type="button" class="tl-run ${t <= now() ? "done" : "upcoming"} ${i === latest ? "latest" : ""} ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
+      style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
+  const nowX = x(gameDay(c));
+  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${runs}
+      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>`);
+  renderSelection();
+  if (follow) scrollToNow();
+}
+
+function scrollToNow() {
+  const box = $("#timeline"), mark = $("#tl-now");
+  if (!mark) return;
+  autoScroll = Math.max(0, Math.min(box.scrollWidth - box.clientWidth, mark.offsetLeft - box.clientWidth * 0.3));
+  box.scrollLeft = autoScroll;
+}
+
+function moveNow() {  // every second: the now line, and the view with it
+  const c = state?.view?.game.clock, mark = $("#tl-now");
+  if (!c?.play_started_at || !mark) return;
+  const perDay = $("#timeline").clientWidth / Math.min(state.view.timeline_window_days, c.days);
+  mark.style.left = gameDay(c) * perDay + "px";
+  mark.classList.toggle("end", gameDay(c) * perDay > c.days * perDay - 30);
+  if (follow) scrollToNow();
+  placePopup();
+}
+
+function renderSelection() {
+  const v = state.view, el = $("#tl-pop");
+  let html = "";
+  if (selected?.[0] === "r") {
+    const i = +selected.slice(1), r = runAt(i);
+    if (analysisTimes()[i]) html = `<strong>${esc(runText(i))}</strong>` + (r ? `<br>Run #${r.number}: ${esc(r.status)}${r.analysed != null ? `, ${r.analysed} analysed` : ""}
+      <br><a href="#" class="show-response" data-goto-run="${r.id}">view</a>` : "");
+  } else if (selected?.[0] === "e") {
+    const e = v.events[+selected.slice(1)];
+    if (e) html = `<strong>Day ${dayNumber(eventDay(e), v.game.clock.days)}: ${esc(e.title)}</strong>${e.at && e.at <= now() ? "" : ` <span class="muted">(to come${e.at ? ", " + clock(e.at) : ""})</span>`}<br>${esc(e.text)}`;
+  }
+  if (!html) selected = null;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.classList.toggle("hidden", !html);
+  placePopup();
+}
+
+function placePopup() {
+  const pop = $("#tl-pop"), mark = selected && $(`#timeline [data-sel="${selected}"]`);
+  if (!mark || pop.classList.contains("hidden")) return;
+  const strip = $("#s-timeline").getBoundingClientRect(), r = mark.getBoundingClientRect(), box = $("#timeline").getBoundingClientRect();
+  if (r.right < box.left || r.left > box.right) { pop.style.visibility = "hidden"; return; }
+  pop.style.visibility = "";
+  pop.style.top = (r.bottom - strip.top + 6) + "px";
+  pop.style.left = Math.max(8, Math.min(strip.width - pop.offsetWidth - 8, r.left - strip.left - 20)) + "px";
+}
+
+$("#timeline").addEventListener("scroll", () => {
+  if (autoScroll != null && Math.abs($("#timeline").scrollLeft - autoScroll) > 2) { follow = false; $("#tl-follow").classList.remove("hidden"); }
+  placePopup();
+});
+$("#tl-follow").addEventListener("click", () => { follow = true; $("#tl-follow").classList.add("hidden"); scrollToNow(); });
+$("#timeline").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-sel]");
+  if (!b) return;
+  selected = selected === b.dataset.sel ? null : b.dataset.sel;
+  renderTimeline();
+});
+document.addEventListener("click", ev => {
+  const link = ev.target.closest("a[data-goto-run]");
+  if (link) {
+    ev.preventDefault();
+    selected = null;
+    showRun(+link.dataset.gotoRun).then(() => {
+      const strip = $("#s-timeline"), el = $("#run-detail");
+      const fixed = parseFloat(getComputedStyle(strip).top) + strip.offsetHeight;
+      scrollTo({ top: el.getBoundingClientRect().top + scrollY - fixed - 8, behavior: "smooth" });
+    });
+    return;
+  }
+  if (selected && !ev.target.closest("#timeline [data-sel], #tl-pop")) { selected = null; renderTimeline(); }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && selected) { selected = null; renderTimeline(); } });
+window.addEventListener("resize", () => state?.view && renderTimeline());
 
 async function showRun(id) {
   selectedRun = id;
@@ -201,6 +355,12 @@ $("#login-btn").addEventListener("click", async () => {
   catch (e) { $("#login-msg").textContent = e.message; }
 });
 $("#logout").addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST" }); show(false); });
+// Opening the form from further down the page brings the page back up to it
+$("#new-game-btn").addEventListener("click", () => {
+  const on = $("#new-game").classList.contains("hidden");
+  openNewGame(on);
+  if (on) scrollTo({ top: 0, behavior: "smooth" });
+});
 $("#game-select").addEventListener("change", ev => { gameId = +ev.target.value; selectedRun = null; setHtml("#run-detail", ""); load(); });
 
 $("#ng-create").addEventListener("click", async () => {
@@ -208,7 +368,7 @@ $("#ng-create").addEventListener("click", async () => {
     const r = await api("/api/admin/games", { method: "POST", body: {
       scenario: $("#ng-scenario").value, setup_minutes: +$("#ng-setup").value, play_minutes: +$("#ng-play").value,
       agents_per_group: +$("#ng-agents").value, run_interval: +$("#ng-interval").value, mini: $("#ng-mini").checked } });
-    gameId = r.id; selectedRun = null; setHtml("#run-detail", ""); $("#new-game").open = false;
+    gameId = r.id; selectedRun = null; setHtml("#run-detail", ""); openNewGame(false);
     $("#ng-msg").textContent = ""; load();
   } catch (e) { $("#ng-msg").className = "msg bad"; $("#ng-msg").textContent = e.message; }
 });
@@ -240,7 +400,7 @@ document.addEventListener("click", ev => {
 
 load();
 setInterval(load, 3000);
-setInterval(tick, 1000);
+setInterval(moveNow, 1000);
 </script>
 </body>
 </html>
