@@ -189,3 +189,18 @@ a.show-response { color: #00e; white-space: nowrap; }
 /* The play page scrolls past its end, so the consultation section can always scroll away into the one-line bar:
    the last content can rise to just under the bar and the timeline */
 body.play main { padding-bottom: calc(100vh - 160px); }
+/* More room before the play page's main sections: three lines before Evidence and Your agents, one more line
+   before Example submission */
+#s-evidence, #s-roster { padding-top: 3lh; }
+#s-example { padding-top: 1lh; }
+
+/* Contents on the play page: a short list in the left margin, only when the screen leaves room beside the column */
+.toc { position: fixed; left: 16px; width: 140px; z-index: 4; display: none; }
+.toc a { color: var(--fg); }
+.toc ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.toc li { padding: 2px 0; }
+@media (min-width: 1400px) {
+  .toc:not(.hidden) { display: block; }
+  /* the links that would sit above the group name move to the right, level with the contents */
+  body.play .page-links { position: fixed; right: 16px; width: 140px; z-index: 4; margin: 0; display: block; text-align: right; }
+}

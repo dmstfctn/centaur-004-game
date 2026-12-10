@@ -25,7 +25,8 @@
   <div class="tl-pop small hidden" id="tl-pop" aria-live="polite"></div>
 </section>
 <main>
-  <nav><a id="results-link" class="hidden" href="#">Results →</a></nav>
+  <!-- Links above the group name; on wide screens they sit on the right, level with the contents -->
+  <nav class="page-links" id="page-links"><a id="results-link" class="hidden" href="#">Results →</a></nav>
   <div class="row"><h1 class="grow" id="group-name">Your group</h1></div>
   <p class="muted hidden" id="group-line"></p>
   <p class="msg bad" id="error"></p>
@@ -121,6 +122,8 @@
     <div class="card"><p>Play ended before your agents started writing, so your group has no responses in this game.</p></div>
   </section>
 </main>
+<!-- Contents, on the left when the screen is wide enough: click to scroll to a section -->
+<nav class="toc hidden" id="toc" aria-label="Contents"></nav>
 <script src="/static/idiomorph.js"></script>
 <script src="/static/common.js"></script>
 <script>
@@ -180,7 +183,49 @@ function render() {
   if (d.agents) { renderTimeline(); renderAgents(); }
   if (playing) renderAlignment();
   responseCounts();
+  renderContents();
 }
+
+// ---------------------------------------------------------------- contents
+
+const CONTENTS = [["s-align-play", "alignment"], ["s-evidence", "evidence"], ["s-example", "example"], ["s-roster", "agents"]];
+
+function renderContents() {
+  const items = CONTENTS.filter(([id]) => !$("#" + id).classList.contains("hidden"));
+  show("#toc", items.length > 1);
+  setHtml("#toc", `${tocHead()}<ul>${items.map(([id, label]) => `<li><a href="#${id}" data-toc="${id}">${label}</a></li>`).join("")}</ul>`);
+  placeContents();
+}
+
+// "Contents" at the top of the page; once scrolled down, "top", which scrolls back up
+const tocHead = () => scrollY > 40 ? '<b><a href="#" data-toc-top>top</a></b>' : "<b>Contents</b>";
+
+// The contents (left) and the page links (right): under the timeline strip, or under the consultation section
+// while it's on screen
+function placeContents() {
+  const strip = $("#s-timeline");
+  const below = strip.classList.contains("hidden") ? $(".consult")?.getBoundingClientRect().bottom || 0 : strip.getBoundingClientRect().bottom;
+  for (const el of [$("#toc"), $("#page-links")]) el.style.top = Math.max(below, 0) + 16 + "px";
+  const head = $("#toc > b"), html = tocHead();
+  if (head && head.outerHTML !== html) head.outerHTML = html;
+}
+
+// Smooth scroll so the section's heading lands just under the bar and the strip
+function scrollToSection(id) {
+  const el = $(`#${id} :is(h2, h3)`) || $("#" + id), strip = $("#s-timeline");
+  const fixed = strip.classList.contains("hidden") ? 40 : parseFloat(getComputedStyle(strip).top) + strip.offsetHeight;
+  scrollTo({ top: el.getBoundingClientRect().top + scrollY - fixed - 8, behavior: "smooth" });
+}
+
+$("#toc").addEventListener("click", ev => {
+  if (ev.target.closest("a[data-toc-top]")) { ev.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const a = ev.target.closest("a[data-toc]");
+  if (!a) return;
+  ev.preventDefault();
+  scrollToSection(a.dataset.toc);
+});
+addEventListener("scroll", placeContents, { passive: true });
+addEventListener("resize", placeContents);
 
 // ---------------------------------------------------------------- the agent timeline
 
@@ -476,10 +521,19 @@ function traitCell(a, k) {
     `<option value="${esc(v)}" ${v === a.traits[k] ? "selected" : ""}>${esc(traitLabel(k, v))}</option>`).join("")}</select></td>`;
 }
 
+// The table's order: writing now, then the rest by when they'll write, soonest first; then those waiting for the
+// player to start them, in number order; then those that have written, most recent first, and any stopped
+function agentsByNextToWrite(agents) {
+  const rank = a => ({ writing: 0, scheduled: 1, waiting: 2, submitted: 3 }[a.status] ?? 4);
+  return agents.slice().sort((p, q) => rank(p) - rank(q)
+    || (p.status === "scheduled" ? p.write_at - q.write_at : p.status === "submitted" ? q.write_at - p.write_at : 0)
+    || p.number - q.number);
+}
+
 function renderAgents() {
   const d = data, subs = Object.fromEntries(d.submissions.map(s => [s.agent_id, s]));
   if (!d.stale_agents) {
-    setHtml("#agents", d.agents.map(a => `<tr id="agent-${a.id}" class="${subs[a.id] && openResponses.has(a.id) ? "has-response" : ""}"><td class="num">${a.number}</td>
+    setHtml("#agents", agentsByNextToWrite(d.agents).map(a => `<tr id="agent-${a.id}" class="${subs[a.id] && openResponses.has(a.id) ? "has-response" : ""}"><td class="num">${a.number}</td>
         <td>${esc(a.name)}${a.edited ? ' <span class="pill">changed</span>' : ""}${a.rewriting ? ' <span class="pill">rewriting…</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span>
         ${a.behind_alignment && a.editable ? `<br><button type="button" class="secondary" data-realign="${a.id}">Update for new alignment</button>` : ""}</td>
         ${["register", "length", "tone", "evidence_habit"].map(k => traitCell(a, k)).join("")}
