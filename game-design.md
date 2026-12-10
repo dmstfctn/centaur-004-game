@@ -41,10 +41,10 @@ A timeline runs alongside play. The consultation's length in days is mapped onto
 1. **Goal.** The player sees 3 suggested goals, each naming the themes it tries to surface. They pick one, edit one, or write their own. The goal locks when the player confirms it. The goal they choose self-selects one of their success states for the end of the game.
 2. **Briefing.** The system generates 3 pieces of evidence for the group, one academic study, one newspaper article and one rumour (§8.4), all switched off. An example submission is written with the group, alignment, goal and the active evidence (at first, none). The player turns evidence on and sees how the example changes. They can add their own evidence as free text. When ready, they start their agents writing.
 3. **Play.** The player watches:
-   - the themes found by the analysis, with labels, descriptions and every theme's share of responses; the analysis runs every 5 minutes (configurable)
-   - the agent timeline (§8.5): their agents placed on a horizontal timeline of game days against the current time, with the roster of agents (§5.1) beneath it
-   - their agents' activity (waiting, writing, submitted) and the submissions they write, each marked evidence-rich if the latest analysis found it so (§10.1)
-   - how many of their submissions the screening filter set aside, as they arrive
+   - the themes found by the analysis, with labels, descriptions and every theme's share of responses, beside the consultation at the top of the page; the analysis runs every 5 minutes (configurable)
+   - the agent timeline (§8.5): their agents, the news and the analysis runs on a horizontal timeline of game days against the current time
+   - their agents (§5.1): activity (waiting, writing, submitted) and the submissions they write, each marked evidence-rich if the latest analysis found it so (§10.1)
+   - how many of their submissions the screening filter set aside ("screened out"), as they arrive
 
    At any time, the player can add new evidence or turn evidence on and off, edit their alignment text (§8.2), and change the traits of any agent that hasn't written yet (§5.1).
 
@@ -146,7 +146,7 @@ Personas are varied on purpose. Every group shares a stance, alignment, goal and
 
 The persona system is a separate, tunable module. Its settings live in config (§12): the dimensions and their spread, the response length range, how many evidence pieces an agent may use, and the writing temperature. A simulation should check how many responses get collapsed before the first playtest.
 
-The player sees their agents as a roster: each agent's name, its one-sentence description, its four traits, its status and when it's due to write. The roster sits beneath the agent timeline (§8.5), behind a toggle.
+The player sees their agents as a table: each agent's name, its one-sentence description, its four traits, and its submission, ordered by who writes next. Before an agent writes, the table says when; once it has, its response opens in its row.
 
 **Editing an agent.** Each persona has four traits the system draws (register, length, tone, evidence habit; §12) and the rest an LLM writes (name, age, occupation, location, how the issue touches them, their main point, the one-sentence description). Until an agent starts writing, the player can change any of its four traits, choosing from the same lists the system draws from. When they save, the LLM rewrites the rest of the persona to fit the new traits, the group and the current alignment, and the agent gets a new description. The player can't write the description or any other part of the persona directly. Edits are logged with their time. Once the agent starts writing, its persona is fixed.
 
@@ -188,7 +188,7 @@ Agents know the goal, so they pursue it whatever evidence they have. The player'
 | — | End of setup | Automatic | | | Generates personas and 3 suggested goals per group; the auto bot takes unclaimed groups | Generation done |
 | 3 | Goal | Part of play | 3 suggested goals and the themes each tries to surface | Picks one, edits one, or writes their own | Locks the goal | Player confirms the goal |
 | 4 | Briefing | Part of play | Example submission; 3 evidence pieces, all off | Turns evidence on and off; adds their own | Generates evidence; rewrites the example submission | Player starts agents writing |
-| 5 | Play | Rest of the 30 minutes | Agent timeline with events, roster beneath; themes with shares; submissions with evidence-rich labels; own screening results | Changes evidence; edits alignment; changes upcoming agents' traits | Agents write on the group's timeline; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
+| 5 | Play | Rest of the 30 minutes | Agent timeline with events and analysis runs; agents table; themes with shares beside the consultation; submissions with evidence-rich labels; own screening results | Changes evidence; edits alignment; changes upcoming agents' traits | Agents write on the group's timeline; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
 | 6 | Final analysis | Automatic | All their submissions and basic stats | | Stops agents; runs the final analysis | Final run completes |
 | 7 | Results | | Everything in §11's results screen | | Shows results to everyone | Facilitator starts a new game |
 
@@ -246,17 +246,18 @@ The first scenario's events are still to be written, for example:
 | e.g. 4 | A newspaper reports a teenager hospitalised after energy drinks | Agents writing afterwards know of it; pace spike for the group in favour |
 | e.g. 12 | A vending industry body warns of job losses | Agents know of it; pace spike for the vendors |
 
-**The agent timeline.** On the player's page, a horizontal strip of game days showing 30 days at a time (configurable): the whole of a 30-day consultation, scrollable when it is longer. A line marks the current time and the view follows it unless the player has scrolled away. It shows:
+**The agent timeline.** On the player's page, a horizontal strip of game days, fixed under the consultation bar while the page scrolls, showing 30 days at a time (configurable): the whole of a 30-day consultation, scrollable when it is longer. Days are counted from 1. A line marks the current time and the view follows it unless the player has scrolled away ("Current time" brings it back). It shows:
 
-- each of the group's agents as a mark at its writing time, by status: still to write, writing, submitted (and set aside by the screen); selecting a mark shows the agent's name and description
-- world events that have happened, at their day
-- before the player starts their agents, only the current time and events, since writing times are given out at the start
+- each of the group's agents as a square at its writing time, by status: still to write, writing, submitted, screened out; selecting one shows the agent's name, description and traits, with a link to its row in the agents table (§5.1)
+- world events that have happened, as triangles at their day; selecting one shows the news
+- the analysis runs, as T marks along the bottom: every run interval and the final run
+- before the player starts their agents, only the current time, events and runs, since writing times are given out at the start
 
-Beneath the timeline a toggle shows or hides the roster (§5.1), where agents' traits are changed.
+A one-line key sits beneath it.
 
 ### 8.6 Feedback
 
-After each analysis run, players see the updated themes: label, description and each theme's share of analysed responses, with new themes marked and themes followed from earlier runs (§10.3).
+After each analysis run, players see the updated themes: label, description and each theme's share of analysed responses, with new themes marked and each followed theme's change since the last run (§10.3). If the themes aren't on screen when a run lands, a notice in the timeline strip and the page's title says so until they have been seen.
 
 Players don't see other groups' goals, any score, or any assessment of their own progress. Working out how they're doing from the themes is up to them.
 
@@ -362,7 +363,7 @@ On the final run, an LLM labels each final theme as agreeing with the question, 
 
 Shown to all players and the facilitator when the final run completes:
 
-- the final themes with labels, descriptions and shares
+- the final themes with labels, descriptions and shares, each marked agree, disagree or unclear, beside the consultation at the top
 - each group's goal, alignment text (with its edits during play), stance and evidence
 - each agent's persona, with any traits the player changed
 - each group's goal satisfaction, share in final themes and evidence-rich count
@@ -432,6 +433,7 @@ About 90 responses per game, 6 analysis runs, plus persona, goal, evidence and e
 
 The pages stay plain (see `/styleguide`), with these rules:
 
-- **The question** of the consultation is shown in bold at 1.2em, with a 3px rule to its left, wherever it appears.
-- **Facilitator and results pages** (the admin page and the results page) are white text on a black background, so they're easy to tell from players' pages during play. The admin page's header reads "Facilitator", and its scores section is headed "Scores".
-- **The player's page** in play shows the agent timeline (§8.5) with the roster toggle beneath it, the themes, the evidence, the alignment text (editable) and the group's responses.
+- **The consultation section** opens the join, play and results pages: black, full width, the consultation's context, the question in bold, and the time left in the stage (in play, "Day X of Y" and the time remaining). On the play and results pages the themes sit beside the context. Once it scrolls away, a one-line bar with the question and time stays at the top; clicking it shows the whole section again.
+- **The facilitator's page** is white text on a black background, so it's easy to tell from players' pages during play. Its header reads "Facilitator", and its scores section is headed "Scores". The results page is black on white below its consultation section.
+- **The player's page** in play: the consultation section with the themes, the agent timeline fixed beneath it (§8.5), then one column with the goal, the alignment (editable), the evidence, the example submission and the agents (§5.1). On wide screens a contents list on the left jumps to each section.
+- Groups played by the auto bot are labelled "auto bot". There are no stage breadcrumbs.
