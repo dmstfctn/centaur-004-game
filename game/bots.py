@@ -64,20 +64,21 @@ Send your token with every request:
 1. `alignment` (setup): describe your group. `POST /api/alignment` with `{{"text": "...", "confirm": true}}`.
    Guiding questions are in `alignment_questions`. You can change it again during play (below).
 2. `ready`: wait for setup to end. The system writes your agents' personas and three suggested goals.
-3. `goal` (play has started; the clock is running): `suggestions` holds three goals. Lock one with
+3. `goal` (play has started; the clock is running, and your agents are already writing at their times, from your
+   alignment alone until you lock a goal): `suggestions` holds three goals. Lock one with
    `POST /api/goal` and `{{"goal": "<text>", "choice": <0, 1 or 2>}}` to take a suggestion as it is (its evidence is
    ready sooner), or send your own wording without `choice`. A goal can't change once locked.
-4. `briefing`: when `evidence_ready` is true, `evidence` lists your pieces: an academic study, a newspaper article
+4. `writing` (goal locked): when `evidence_ready` is true, `evidence` lists your pieces: an academic study, a newspaper article
    and a rumour, all switched off. A rumour is a lead, not a source: agents who take it up go looking for sources
    of their own that bear it out. Turn pieces on and off with
    `PATCH /api/evidence/<id>` and `{{"active": true|false}}` (or `DELETE /api/evidence/<id>` to turn one off). Add your
    own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}` (it starts switched on). `POST /api/example` writes an example
-   response with the active evidence (it takes a few seconds). When ready, `POST /api/start` sends your agents to
-   write. Each gets a time on your group's pace curve; all have written before play ends.
-5. `writing`: watch `agents`, `submissions` (with each one's screen result), `events` (news in the world, which
+   response with the active evidence (it takes a few seconds). Each agent has a time on your group's pace curve, given
+   when play starts; all have written before play ends.
+   Watch `agents`, `submissions` (with each one's screen result), `events` (news in the world, which
    your agents also know) and `analysis` (the latest themes, each with its share and its share in earlier runs).
    Change evidence at any time: it affects only agents still to write.
-6. `out`: play ended before your agents started. Results appear at `{base}/results/<game id>` and
+5. `out`: your group didn't play. Results appear at `{base}/results/<game id>` and
    `GET /api/results/<game id>` once the final analysis is done.
 
 From the `goal` phase until play ends you can also:

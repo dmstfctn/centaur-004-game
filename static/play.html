@@ -99,15 +99,11 @@
       </details>
     </section>
 
-  <!-- Briefing and play: the example submission, and starting the agents -->
+  <!-- Play, once the goal is locked: the example submission -->
   <section id="s-example" class="hidden">
     <h3>Example submission</h3>
     <p class="muted small">Based on current evidence</p>
     <div class="card"><p class="prose" id="example"></p></div>
-    <div id="start-box" class="hidden">
-      <div class="row"><button type="button" id="start">Start my agents writing</button><span class="msg" id="start-msg"></span></div>
-      <p class="muted small">Each agent gets a time to write, rising in pace through the game. All of them will have written before play ends.</p>
-    </div>
   </section>
 
   <!-- Play: the agents, whose traits the player can change, each with its response once written -->
@@ -120,7 +116,7 @@
   </section>
 
   <section id="s-out" class="hidden">
-    <div class="card"><p>Play ended before your agents started writing, so your group has no responses in this game.</p></div>
+    <div class="card"><p>Your group didn't play in this game, so it has no responses.</p></div>
   </section>
 </main>
 <!-- Contents, on the left when the screen is wide enough: click to scroll to a section -->
@@ -163,10 +159,9 @@ function render() {
   show("#s-ready", phase === "ready");
   show("#s-goal", phase === "goal");
   show("#s-goal-locked", !!d.goal);
-  show("#s-evidence", phase === "briefing" || phase === "writing");
-  show("#s-example", phase === "briefing" || phase === "writing");
-  show("#start-box", phase === "briefing");
-  const playing = ["goal", "briefing", "writing"].includes(phase);
+  show("#s-evidence", phase === "writing");
+  show("#s-example", phase === "writing");
+  const playing = ["goal", "writing"].includes(phase);
   themesOn = g.status !== "setup" && g.status !== "preparing" && phase !== "goal";
   show("#s-timeline", !!d.agents);
   show("#s-roster", !!d.agents);
@@ -272,7 +267,7 @@ function agentState(a) {
 
 function writesText(a) {
   if (a.status === "scheduled") return `writes ${clockSec(a.write_at)}, day ${dayNumber(dayOf(a.write_at), data.game.clock.days)}`;
-  if (a.status === "waiting") return "waits for you to start your agents";
+  if (a.status === "waiting") return "waiting";
   return a.status;
 }
 
@@ -303,7 +298,7 @@ function renderTimeline() {
   const runs = times.map((t, i) => `<button type="button" class="tl-run ${t <= now() ? "done" : "upcoming"} ${i === latest ? "latest" : ""} ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
       style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
   const nowX = x(gameDay(c));
-  const empty = placed.length ? "" : `<p class="tl-empty muted small">Your agents appear here, at the times they'll write, once you start them.</p>`;
+  const empty = "";
   setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}${runs}
       <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
   renderSelection();
@@ -409,7 +404,7 @@ function enterPhase(phase) {
   const d = data, s = d.game.scenario;
   if (phase === "alignment") {
     $("#group-description").textContent = d.group.description;
-    $("#group-stance").textContent = stanceText(d.group.stance);
+    $("#group-stance").textContent = d.group.stance === "for" ? "in favour of" : "against";
     setHtml("#questions", d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join(""));
     $("#alignment").value = d.group.alignment || "";
   }
@@ -528,8 +523,8 @@ function traitCell(a, k) {
     `<option value="${esc(v)}" ${v === a.traits[k] ? "selected" : ""}>${esc(traitLabel(k, v))}</option>`).join("")}</select></td>`;
 }
 
-// The table's order: writing now, then the rest by when they'll write, soonest first; then those waiting for the
-// player to start them, in number order; then those that have written, most recent first, and any stopped
+// The table's order: writing now, then the rest by when they'll write, soonest first; then any without a time, in
+// number order; then those that have written, most recent first, and any stopped
 function agentsByNextToWrite(agents) {
   const rank = a => ({ writing: 0, scheduled: 1, waiting: 2, submitted: 3 }[a.status] ?? 4);
   return agents.slice().sort((p, q) => rank(p) - rank(q)
@@ -624,11 +619,6 @@ $("#ev-add").addEventListener("click", () => act(async () => {
   await api("/api/evidence", { method: "POST", body: { title: $("#ev-title").value, content: $("#ev-content").value } });
   $("#ev-title").value = ""; $("#ev-content").value = "";
 }, "#ev-msg"));
-
-$("#start").addEventListener("click", () => {
-  if (!confirm("Start your agents? You can still change evidence afterwards.")) return;
-  act(() => api("/api/start", { method: "POST" }), "#start-msg");
-});
 
 load();
 setInterval(load, 3000);

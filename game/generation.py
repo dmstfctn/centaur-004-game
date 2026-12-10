@@ -288,7 +288,8 @@ def respond_prompt(scenario: dict, group: dict, persona: dict, goal: str, eviden
     return RESPOND.format(name=persona["name"], occupation=persona.get("occupation") or "a member of the group",
                           location=persona.get("location") or "the UK", age=persona.get("age") or "",
                           relation=persona.get("relation", ""), main_point=persona.get("main_point") or "your own view",
-                          group=group_brief(scenario, group), goal=goal,
+                          group=group_brief(scenario, group),
+                          goal=goal or "not settled yet: argue for what the group stands for, as you see it",
                           consultation=consultation_brief(scenario), events=news, evidence=ev,
                           register=persona["register"], tone=persona["tone"], low=low, high=high,
                           evidence_habit=persona["evidence_habit"], evidence_rule=rule)

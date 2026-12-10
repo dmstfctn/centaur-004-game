@@ -9,7 +9,6 @@
 </head>
 <body>
 <main>
-  <div class="row"><h1 class="grow" id="title">Join the game</h1></div>
   <p class="msg bad" id="error"></p>
   <div id="intro" class="hidden">
     <p class="muted" id="time"></p>
@@ -37,7 +36,6 @@ async function load() {
   } catch (e) { $("#error").textContent = e.message; return; }
   const s = state.scenario;
   document.title = s.title;
-  $("#title").textContent = s.title;
   consultation(s, state.clock);
   if (!$("#picked").classList.contains("hidden")) return;
   $("#intro").classList.remove("hidden");

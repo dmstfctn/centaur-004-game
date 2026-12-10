@@ -1,7 +1,7 @@
 """A simulated game through the HTTP API, for testing, timing and cost. The GM creates a game; simulated players pick
 all but the last of the scenario's groups through the join link, as a person's browser would (the house controller
 plays the last), and an external bot asks to join with a group of its own, which the GM approves. Each aligns, locks a
-goal, switches evidence on and starts its agents; along the way they change an agent's traits, change the alignment
+goal and switches evidence on (agents write from the start of play); along the way they change an agent's traits, change the alignment
 after the first run, and bring a changed agent up to date.
 
     uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
@@ -118,8 +118,7 @@ class Bot:
             say(f"{name}: example in {time.time() - t0:.0f}s: {ex['text'][:120]}…")
         if self.plan == 1:
             self.call("POST", "/api/evidence", json=OWN_EVIDENCE)
-        n = self.call("POST", "/api/start")["agents"]
-        say(f"{name}: started {n} agents, evidence on: " + ", ".join(e["type"] for e in on))
+        say(f"{name}: evidence on: " + ", ".join(e["type"] for e in on))
         if self.plan in (0, 2):  # after the first analysis, change the alignment
             s = self.wait(lambda s: s["analysis"]["run"] or s["game"]["status"] != "play", "first run")
             if s["game"]["status"] != "play":

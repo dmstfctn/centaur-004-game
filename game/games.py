@@ -2,8 +2,9 @@
 player, a bot or the GM takes. Slow work (generation, writing, analysis) is the engine's; this only records.
 
 Game status: setup → preparing (personas and goals being written) → play → analysing (the final run) → results.
-A group's phase: open (unclaimed), alignment, ready (confirmed), goal, briefing (goal locked), writing (agents
-started), out (the game moved on without it). A bot's own group is pending until the GM approves it, or declined.
+A group's phase: open (unclaimed), alignment, ready (confirmed), goal (play is on, no goal yet), writing (goal
+locked), out (the game moved on without it). Every playing group's agents are given their writing times when play
+starts, so agents write from the start, goal or not. A bot's own group is pending until the GM approves it, or declined.
 A scenario group nobody claims by the end of setup is played by the house controller (the engine's).
 
 The alignment can change in setup and through play: each change is a new version. Agents still to write are
@@ -159,11 +160,9 @@ def phase(game: dict, group: dict) -> str:
         return "ready" if group["confirmed_at"] else "alignment"
     if game["status"] == "preparing":
         return "ready"
-    if group["agents_started_at"]:
-        return "writing"
     if game["status"] in ("analysing", "results"):
-        return "out"
-    return "briefing" if group["goal_locked_at"] else "goal"
+        return "writing" if group["agents_started_at"] else "out"
+    return "writing" if group["goal_locked_at"] else "goal"
 
 
 # ---------------------------------------------------------------- setup
@@ -247,7 +246,7 @@ def reissue_token(group_id: int) -> str:
     return token
 
 
-ALIGNMENT_PHASES = {"setup": ("alignment", "ready"), "play": ("goal", "briefing", "writing")}
+ALIGNMENT_PHASES = {"setup": ("alignment", "ready"), "play": ("goal", "writing")}
 
 
 def set_alignment(group: dict, text: str, confirm: bool) -> None:
@@ -313,7 +312,8 @@ def store_preparation(group_id: int, personas: list[dict], suggestions: list[dic
 
 
 def start_play(game_id: int) -> None:
-    """The consultation opens: the play clock starts and world events get their real times."""
+    """The consultation opens: the play clock starts, world events get their real times, and every playing group's
+    agents get their writing times."""
     game = get_game(game_id)
     now = time.time()
     ends = now + game["settings"]["timing"]["play_minutes"] * 60
@@ -322,6 +322,10 @@ def start_play(game_id: int) -> None:
         run("UPDATE games SET status = 'play', play_started_at = ?, play_ends_at = ? WHERE id = ?", now, ends, game_id)
         for e in all_("SELECT id, day FROM events WHERE game_id = ?", game_id):
             run("UPDATE events SET at = ? WHERE id = ?", time_of_day(e["day"], now, ends, days), e["id"])
+    game = get_game(game_id)
+    for group in groups_of(game_id):
+        if group["claimed_at"] and group["approval"] not in ("pending", "declined"):
+            schedule_agents(game, group, now)
 
 
 # ---------------------------------------------------------------- play: goal, evidence, agents
@@ -366,7 +370,7 @@ def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool) -
 
 def player_evidence(group: dict, title: str, content: str) -> int:
     game = get_game(group["game_id"])
-    if phase(game, group) not in ("briefing", "writing"):
+    if phase(game, group) != "writing":
         raise GameError(409, "You can add evidence once your goal is locked, until play ends")
     content = content.strip()
     if not content:
@@ -379,7 +383,7 @@ def player_evidence(group: dict, title: str, content: str) -> int:
 
 def set_evidence_active(group: dict, evidence_id: int, active: bool) -> None:
     game = get_game(group["game_id"])
-    if phase(game, group) not in ("briefing", "writing"):
+    if phase(game, group) != "writing":
         raise GameError(409, "Evidence can change once your goal is locked, until play ends")
     if not one("SELECT 1 FROM evidence WHERE id = ? AND group_id = ?", evidence_id, group["id"]):
         raise GameError(404, "No such evidence")
@@ -405,7 +409,7 @@ def example_key(group_id: int) -> str:
 def editable_agent(group: dict, agent_id: int) -> dict:
     """An agent of the group that can still be changed: play is on and it hasn't started writing."""
     game = get_game(group["game_id"])
-    if phase(game, group) not in ("goal", "briefing", "writing"):
+    if phase(game, group) not in ("goal", "writing"):
         raise GameError(409, "You can change your agents during play")
     a = one("SELECT * FROM agents WHERE id = ? AND group_id = ?", agent_id, group["id"])
     if not a:
@@ -468,15 +472,9 @@ def store_persona(agent_id: int, persona: dict, alignment_version: int, kind: st
     return bool(ok)
 
 
-def start_agents(group: dict) -> int:
-    """The player sends their agents to write: each gets a time on the group's pace curve. Returns how many."""
-    game = get_game(group["game_id"])
-    if phase(game, group) != "briefing":
-        raise GameError(409, "Start your agents after choosing a goal, once")
-    if not one("SELECT 1 FROM evidence WHERE group_id = ?", group["id"]):
-        raise GameError(409, "Your evidence is still being prepared")
+def schedule_agents(game: dict, group: dict, now: float) -> int:
+    """At the start of play, each of the group's agents gets a time on its pace curve. Returns how many."""
     s = game["settings"]
-    now = time.time()
     end = game["play_ends_at"] - s["timing"]["write_margin_seconds"]
     spikes = [e["at"] for e in all_("SELECT at, spike_groups FROM events WHERE game_id = ?", game["id"])
               if group["number"] in unjs(e["spike_groups"], [])]
@@ -487,7 +485,7 @@ def start_agents(group: dict) -> int:
     rng.shuffle(agents)  # who writes when is random
     with transaction():
         if one("SELECT agents_started_at FROM groups WHERE id = ?", group["id"])["agents_started_at"]:
-            raise GameError(409, "Your agents are already writing")
+            return 0
         run("UPDATE groups SET agents_started_at = ? WHERE id = ?", now, group["id"])
         for a, t in zip(agents, times):
             run("UPDATE agents SET status = 'scheduled', write_at = ? WHERE id = ?", t, a["id"])

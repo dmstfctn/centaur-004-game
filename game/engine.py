@@ -188,7 +188,7 @@ class Engine:
 
     def house_moves(self, g: dict) -> None:
         """For each group the house controller plays: lock a random suggested goal, then once the evidence is in,
-        switch on a random selection of it and start the agents. Nothing after that."""
+        switch on a random selection of it, once. Nothing after that (its agents write from the start of play)."""
         rng = random.Random()
         for t in G.groups_of(g["id"]):
             if not t["house"]:
@@ -198,13 +198,13 @@ class Engine:
                 if p == "goal" and t["suggestions"]:
                     i = rng.randrange(len(t["suggestions"]))
                     G.lock_goal(t, t["suggestions"][i]["goal"], i)
-                elif p == "briefing":
+                elif p == "writing":
                     evidence = G.evidence_of(t["id"])
-                    if not evidence:
-                        continue
+                    if not evidence or one("SELECT 1 FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id "
+                                           "WHERE e.group_id = ? AND l.active = 1", t["id"]):
+                        continue  # not written yet, or already chosen
                     for e in rng.sample(evidence, rng.randint(1, len(evidence))):
                         G.set_evidence_active(t, e["id"], True)
-                    G.start_agents(G.get_group(t["id"]))
             except G.GameError as e:
                 log.warning("house controller, group %s: %s", t["id"], e.message)
 

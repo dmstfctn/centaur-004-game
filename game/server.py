@@ -265,11 +265,6 @@ async def agent_realign(agent_id: int, group: dict = Depends(the_group)):
     return {"traits": traits, "rewriting": True}
 
 
-@app.post("/api/start")
-def start(group: dict = Depends(the_group)):
-    return {"agents": G.start_agents(group)}
-
-
 @app.get("/api/themes")
 def themes(group: dict = Depends(the_group)):
     return V.public_themes(group["game_id"])

@@ -34,12 +34,12 @@ When setup ends, the system generates each group's agent personas (§5.1) and th
 
 ### Play (30 minutes, configurable)
 
-The consultation opens and the play clock starts. Play has three stages that the players move through at their own pace, but on the play clock: Goal setting, evidence briefing, writing loop.
+The consultation opens and the play clock starts, and every group's agents start writing at their times on the group's pace curve. Players move through goal setting and evidence at their own pace, but on the play clock, while their agents write.
 
 A timeline runs alongside play. The consultation's length in days is mapped onto play time; for example, a 30-day consultation in a 30-minute game makes 1 real minute equal 1 game day. The timeline holds events in the world related to the consultation, which agents learn about, and controls how fast each group's members respond: slowly at first, rising over the game, with random spikes per group (§8.5).
 
 1. **Goal.** The player sees 3 suggested goals, each naming the themes it tries to surface. They pick one, edit one, or write their own. The goal locks when the player confirms it. The goal they choose self-selects one of their success states for the end of the game.
-2. **Briefing.** The system generates 3 pieces of evidence for the group, one academic study, one newspaper article and one rumour (§8.4), all switched off. An example submission is written with the group, alignment, goal and the active evidence (at first, none). The player turns evidence on and sees how the example changes. They can add their own evidence as free text. When ready, they start their agents writing.
+2. **Briefing.** The system generates 3 pieces of evidence for the group, one academic study, one newspaper article and one rumour (§8.4), all switched off. An example submission is written with the group, alignment, goal and the active evidence (at first, none). The player turns evidence on and sees how the example changes. They can add their own evidence as free text. Agents that write before the goal is locked write from the alignment alone.
 3. **Play.** The player watches:
    - the themes found by the analysis, with labels, descriptions and every theme's share of responses, beside the consultation at the top of the page; the analysis runs every 5 minutes (configurable)
    - the agent timeline (§8.5): their agents, the news and the analysis runs on a horizontal timeline of game days against the current time
@@ -158,13 +158,13 @@ A scenario group no player claims by the end of setup is played by the auto bot,
 
 - at the end of setup, it writes the group's alignment text from the group's description
 - when play starts, it picks one of the suggested goals at random and locks it
-- when the evidence arrives, it switches pieces on at random, then starts the agents
+- when the evidence arrives, it switches pieces on at random
 
 It doesn't read the themes or change anything afterwards. The rest of the game treats the group like any other. The results record which groups the auto bot played.
 
 ### Bringing your own group
 
-A group can be played by an external bot through the API instead of a person (§13). The bot does what a player does: writes and edits the alignment, chooses the goal, manages evidence, changes agents' traits and starts the agents. The game's own agents still write the responses. A bot can know about the game and read the themes; the game can't stop that, and records which groups were played by bots.
+A group can be played by an external bot through the API instead of a person (§13). The bot does what a player does: writes and edits the alignment, chooses the goal, manages evidence, and changes agents' traits. The game's own agents still write the responses. A bot can know about the game and read the themes; the game can't stop that, and records which groups were played by bots.
 
 External bots cannot play as preset groups, but must bring their own group definition with name, type, stance and description. The facilitator needs to confirm their participation and the system assigns a unique key to them on joining.
 
@@ -186,8 +186,8 @@ Agents know the goal, so they pursue it whatever evidence they have. The player'
 | 1 | Pick group | Part of setup | Groups | Picks a group | Marks the group unavailable to other players | Player picks a group |
 | 2 | Alignment | Part of setup | Stance (for or against) and the consultation's overall aim | Writes alignment text, guided by questions | Stores the text | Player confirms; setup ends when all have confirmed, the timer runs out or the facilitator ends it |
 | — | End of setup | Automatic | | | Generates personas and 3 suggested goals per group; the auto bot takes unclaimed groups | Generation done |
-| 3 | Goal | Part of play | 3 suggested goals and the themes each tries to surface | Picks one, edits one, or writes their own | Locks the goal | Player confirms the goal |
-| 4 | Briefing | Part of play | Example submission; 3 evidence pieces, all off | Turns evidence on and off; adds their own | Generates evidence; rewrites the example submission | Player starts agents writing |
+| 3 | Goal | Start of play | 3 suggested goals and the themes each tries to surface | Picks one, edits one, or writes their own | Gives every agent its writing time; locks the goal | Player confirms the goal |
+| 4 | Briefing | Part of play | Example submission; 3 evidence pieces, all off | Turns evidence on and off; adds their own | Generates evidence; rewrites the example submission | (agents are already writing) |
 | 5 | Play | Rest of the 30 minutes | Agent timeline with events and analysis runs; agents table; themes with shares beside the consultation; submissions with evidence-rich labels; own screening results | Changes evidence; edits alignment; changes upcoming agents' traits | Agents write on the group's timeline; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
 | 6 | Final analysis | Automatic | All their submissions and basic stats | | Stops agents; runs the final analysis | Final run completes |
 | 7 | Results | | Everything in §11's results screen | | Shows results to everyone | Facilitator starts a new game |
@@ -235,7 +235,7 @@ The player writes the alignment during setup and can keep editing it through pla
 
 The timeline maps the consultation's days onto play time and does two things. Players see it as the agent timeline.
 
-**Pace.** Each group's agents are given writing times along a curve that starts low and rises over the game, with random spikes that differ per group. Times are given out when the player starts their agents, spread over the play time left; a player who starts late has their agents' writing squeezed into the remaining time. Every agent writes before the end.
+**Pace.** Each group's agents are given writing times along a curve that starts low and rises over the game, with random spikes that differ per group. Times are given out when play starts, spread over the whole of play, whether or not the player has locked a goal yet. Every agent writes before the end.
 
 **World events.** Story beats from the scenario, each with a game day (or a window of days, for a random time). When an event happens, all players see it on the timeline and agents writing after that moment know about it. An event can also cause a pace spike for one or more groups.
 
@@ -251,7 +251,6 @@ The first scenario's events are still to be written, for example:
 - each of the group's agents as a square at its writing time, by status: still to write, writing, submitted, screened out; selecting one shows the agent's name, description and traits, with a link to its row in the agents table (§5.1)
 - world events that have happened, as triangles at their day; selecting one shows the news
 - the analysis runs, as T marks along the bottom: every run interval and the final run
-- before the player starts their agents, only the current time, events and runs, since writing times are given out at the start
 
 A one-line key sits beneath it.
 
@@ -415,7 +414,6 @@ Every number that may change after playtests. These are settings in `config.toml
   - `POST /api/evidence`, `PATCH /api/evidence/{id}`, `DELETE /api/evidence/{id}`: add, switch on or off, or remove evidence
   - `PATCH /api/agents/{id}`: change an agent's traits, until it starts writing; its persona is rewritten
   - `POST /api/agents/{id}/realign`: rewrite an edited agent's persona from the current alignment, keeping its traits
-  - `POST /api/start`: start the agents writing
   - `GET /api/themes`: the latest themes with shares
   - a public Markdown page explaining the API for bot players, with the current scenario filled in and no secrets
 - **Access:**
