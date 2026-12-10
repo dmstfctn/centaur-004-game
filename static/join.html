@@ -17,7 +17,7 @@
     <p class="msg" id="msg"></p>
   </div>
   <div id="picked" class="card hidden">
-    <h2 style="margin-top:0">You're in</h2>
+    <h2 style="margin-top:0" id="picked-name">You're in</h2>
     <p>Keep this link: it brings you back to your group if you close the page or change browser. Don't share it.</p>
     <pre id="link"></pre>
     <p><a href="/play">Go to your group →</a></p>
@@ -56,6 +56,8 @@ $("#groups").addEventListener("click", async ev => {
   b.disabled = true;
   try {
     const r = await api(`/api/join/${code}`, { method: "POST", body: { group_id: +b.dataset.group } });
+    const name = state.groups.find(t => t.id === +b.dataset.group)?.name;
+    if (name) $("#picked-name").textContent = `You're ${name}`;
     $("#link").textContent = r.link;
     $("#picked").classList.remove("hidden");
     $("#intro").classList.add("hidden");

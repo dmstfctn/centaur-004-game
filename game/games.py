@@ -556,7 +556,7 @@ def events_so_far(game_id: int, before: float | None = None) -> list[dict]:
 
 def scenario_public(game: dict) -> dict:
     s = game["scenario"]
-    return {"title": s["title"], "context": s["context"], "question": s["question"], "source": s.get("source"),
+    return {"title": s["title"], "context": s["context"], "question": s["question"],
             "consultation_days": s.get("consultation_days", 30)}
 
 
