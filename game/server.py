@@ -143,6 +143,19 @@ def static(name: str):
     return FileResponse(path)
 
 
+ROBOTS = """# Search engines stay out; everything else (LLMs reading /bots, bots playing through the API) is welcome
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+Disallow: /
+"""
+
+
+@app.get("/robots.txt")
+def robots():
+    return Response(ROBOTS, media_type="text/plain; charset=utf-8")
+
+
 @app.get("/health")
 def health():
     one("SELECT 1")
