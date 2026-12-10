@@ -89,7 +89,7 @@
     <!-- Briefing and play: the evidence the agents draw on -->
     <section id="s-evidence" class="hidden">
       <h2>Evidence</h2>
-      <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
+      <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first, and news during play can bring a new piece, also switched off. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
       <div id="evidence"></div>
       <details class="card" id="add-evidence">
         <summary>Add your own evidence</summary>
@@ -489,7 +489,7 @@ function renderEvidence() {
   if (!d.stale_evidence) {
     setHtml("#evidence", d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}" id="ev-${e.id}">
         <input type="checkbox" data-ev="${e.id}" ${e.active ? "checked" : ""}>
-        <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
+        <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}${e.source === "event" ? ' <span class="pill">new, from the news</span>' : ""}</span>
         <span class="content">${esc(e.content)}</span></label>`).join(""));
   }
   const key = d.example_key;

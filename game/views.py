@@ -83,7 +83,7 @@ def group_view(group: dict) -> dict:
     if group["goal_locked_at"]:
         out["goal"] = {"text": group["goal"], "themes": group["goal_themes"], "locked_at": group["goal_locked_at"]}
         out["evidence"] = G.evidence_of(group["id"])
-        out["evidence_ready"] = bool(out["evidence"])
+        out["evidence_ready"] = any(e["source"] != "event" for e in out["evidence"])
         key = G.example_key(group["id"])
         cached = one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], key)
         out["example"] = cached["text"] if cached else None

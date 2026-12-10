@@ -70,6 +70,6 @@ To Hetzner Cloud, with Caddy for HTTPS: see [deploy/README.md](deploy/README.md)
 
 `config.toml` holds the server settings and, under `[game]`, the defaults for every new game: timings, agents, the pace curve, persona traits, goals, evidence, runs, filters, scoring and models. A scenario's `overrides` change them for that scenario. Prices under `[prices]` only feed the cost estimates.
 
-Scenarios are JSON files in `scenarios/`: title, context, question, source, consultation length in days, groups (key, name, type, stance, description), world events (a day or a window of days, title, text, and which groups' pace spikes), and overrides.
+Scenarios are JSON files in `scenarios/`: title, context, question, source, consultation length in days, groups (key, name, type, stance, description), world events (a day or a window of days, title, text, which groups' pace spikes, and optionally `evidence`: a piece for each group by its key, `{type, title, content}`, released to that group switched off when the event happens), and overrides.
 
 The database is one SQLite file, `var/game.db` by default.

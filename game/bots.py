@@ -69,7 +69,7 @@ Send your token with every request:
    `POST /api/goal` and `{{"goal": "<text>", "choice": <0, 1 or 2>}}` to take a suggestion as it is (its evidence is
    ready sooner), or send your own wording without `choice`. A goal can't change once locked.
 4. `writing` (goal locked): when `evidence_ready` is true, `evidence` lists your pieces: an academic study, a newspaper article
-   and a rumour, all switched off. A rumour is a lead, not a source: agents who take it up go looking for sources
+   and a rumour, all switched off. News during play can add a piece (`source` "event"), also switched off. A rumour is a lead, not a source: agents who take it up go looking for sources
    of their own that bear it out. Turn pieces on and off with
    `PATCH /api/evidence/<id>` and `{{"active": true|false}}` (or `DELETE /api/evidence/<id>` to turn one off). Add your
    own with `POST /api/evidence` and `{{"title": "...", "content": "..."}}` (it starts switched on). `POST /api/example` writes an example

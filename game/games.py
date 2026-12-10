@@ -121,8 +121,9 @@ def create_game(cfg: Config, scenario_id: str, overrides: dict | None = None, mi
         rng = random.Random()
         numbers = {t["key"]: i + 1 for i, t in enumerate(scenario["groups"])}
         for e in resolve_events(scenario.get("events", []), rng):
-            run("INSERT INTO events (game_id, day, title, text, spike_groups) VALUES (?, ?, ?, ?, ?)",
-                gid, e["day"], e["title"], e["text"], js([numbers[k] for k in e["spikes"]]))
+            run("INSERT INTO events (game_id, day, title, text, spike_groups, evidence) VALUES (?, ?, ?, ?, ?, ?)",
+                gid, e["day"], e["title"], e["text"], js([numbers[k] for k in e["spikes"]]),
+                js({numbers[k]: p for k, p in e["evidence"].items()}))
     return gid
 
 
@@ -352,16 +353,17 @@ def lock_goal(group: dict, goal: str, choice: int | None) -> dict:
 
 
 def evidence_of(group_id: int, active_only: bool = False) -> list[dict]:
-    return all_("SELECT id, source, type, title, content, active, created_at FROM evidence WHERE group_id = ?"
+    return all_("SELECT id, source, type, title, content, active, created_at, event_id FROM evidence WHERE group_id = ?"
                 + (" AND active = 1" if active_only else "") + " ORDER BY id", group_id)
 
 
-def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool) -> list[int]:
+def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool, event_id: int | None = None) -> list[int]:
     now, ids = time.time(), []
     with transaction():
         for p in pieces:
-            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      group_id, source, p["type"], p["title"], p["content"], int(active), now)
+            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at, event_id) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      group_id, source, p["type"], p["title"], p["content"], int(active), now, event_id)
             run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, ?, ?)", eid, int(active), now)
             ids.append(eid)
     return ids
@@ -389,6 +391,26 @@ def set_evidence_active(group: dict, evidence_id: int, active: bool) -> None:
     with transaction():
         run("UPDATE evidence SET active = ? WHERE id = ?", int(active), evidence_id)
         run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, ?, ?)", evidence_id, int(active), time.time())
+
+
+def has_own_evidence(group_id: int) -> bool:
+    """Whether the group's evidence for its goal has been written (pieces released by world events don't count)."""
+    return bool(one("SELECT 1 FROM evidence WHERE group_id = ? AND source != 'event'", group_id))
+
+
+def release_evidence(game_id: int, now: float) -> list[tuple[dict, int]]:
+    """Pieces of evidence that world events up to now release, added (switched off) to each playing group not yet given
+    them. Returns (group, evidence id) for each piece added."""
+    added = []
+    for e in all_("SELECT id, evidence FROM events WHERE game_id = ? AND at IS NOT NULL AND at <= ? AND evidence != '{}'",
+                  game_id, now):
+        pieces = unjs(e["evidence"], {})
+        for t in groups_of(game_id):
+            p = pieces.get(str(t["number"]))
+            if not p or not t["claimed_at"] or one("SELECT 1 FROM evidence WHERE group_id = ? AND event_id = ?", t["id"], e["id"]):
+                continue
+            added.append((t, add_evidence(t["id"], [p], "event", active=False, event_id=e["id"])[0]))
+    return added
 
 
 def evidence_key(group_id: int) -> str:

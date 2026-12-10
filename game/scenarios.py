@@ -55,4 +55,13 @@ def check_scenario(cfg: Config, s: dict) -> None:
             raise ValueError(f"Event {e['title']}: give a day, or days [first, last], within the consultation")
         if unknown := set(e.get("spikes", [])) - keys:
             raise ValueError(f"Event {e['title']}: no group called {', '.join(unknown)}")
+        evidence = e.get("evidence", {})
+        if not isinstance(evidence, dict):
+            raise ValueError(f"Event {e['title']}: evidence is a piece for each group, by the group's key")
+        if unknown := set(evidence) - keys:
+            raise ValueError(f"Event {e['title']}: evidence for no group called {', '.join(unknown)}")
+        for k, p in evidence.items():
+            if not isinstance(p, dict) or not all(isinstance(p.get(f), str) and p[f].strip()
+                                                  for f in ("type", "title", "content")):
+                raise ValueError(f"Event {e['title']}: the evidence for {k} needs a type, title and content")
     check_settings(s.get("overrides", {}), cfg.defaults)

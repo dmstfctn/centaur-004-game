@@ -37,6 +37,7 @@ These aren't spelled out in the design and were judgement calls:
 ## Open items
 
 - **World events** in `scenarios/energy-drinks.json` are drafts: check the wording, days and which groups' pace each one spikes.
+- **Evidence from the news.** An event can carry `evidence`, a piece per group by key, released switched off when it happens (`source` "event", `evidence.event_id`; engine `release_evidence`, every tick in play). The first event, a study of pupils' sleep on day 1 or 2, gives each scenario group its own reading of the same (made-up) study; it spikes nobody's pace, so agents aren't pushed to write before goals are locked. A bot's or other added group gets nothing. Event pieces don't count as the group's own evidence: goal evidence is still written for it, `evidence_ready` waits for that, and the house controller's one choice ignores them (it switches each released piece on for half its groups).
 - **Near-duplicate threshold** (0.92) and the **pace curve** settings should be reviewed after the first real playtest, with 30 agents per group on gpt-4.1.
 - **Deploy scripts** in `deploy/` were adapted from the previous version's scripts (renamed to `centaur-consultation`), not written from scratch. They create a separate server from the previous version's (`themefinder-mmo`). They haven't been run against a server.
 - **Not yet tested:** a full-size game (3 groups × 30 agents, 30 min, gpt-4.1); the OpenAI rate limits at that size; a deploy to Hetzner.

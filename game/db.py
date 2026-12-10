@@ -94,12 +94,13 @@ CREATE TABLE IF NOT EXISTS agent_edits (
 CREATE TABLE IF NOT EXISTS evidence (
     id INTEGER PRIMARY KEY,
     group_id INTEGER NOT NULL REFERENCES groups(id),
-    source TEXT NOT NULL,            -- generated, player
+    source TEXT NOT NULL,            -- generated, player, event (released by a world event)
     type TEXT NOT NULL,
     title TEXT NOT NULL,
     content TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    event_id INTEGER REFERENCES events(id)  -- the world event that released it, if any
 );
 
 -- When each piece of evidence was turned on or off, for research
@@ -124,7 +125,8 @@ CREATE TABLE IF NOT EXISTS events (
     at REAL,                         -- real time, set when play starts
     title TEXT NOT NULL,
     text TEXT NOT NULL,
-    spike_groups TEXT NOT NULL DEFAULT '[]'  -- group numbers whose pace spikes at this event
+    spike_groups TEXT NOT NULL DEFAULT '[]',  -- group numbers whose pace spikes at this event
+    evidence TEXT NOT NULL DEFAULT '{}'       -- group number → {type, title, content}: released to it at this event
 );
 
 CREATE TABLE IF NOT EXISTS submissions (
@@ -270,6 +272,8 @@ ADDED_COLUMNS = [
     ("submissions", "source_found", "TEXT NOT NULL DEFAULT ''"),
     ("runs", "summary", "TEXT"),
     ("runs", "summary_error", "TEXT"),
+    ("events", "evidence", "TEXT NOT NULL DEFAULT '{}'"),
+    ("evidence", "event_id", "INTEGER REFERENCES events(id)"),
 ]
 
 
