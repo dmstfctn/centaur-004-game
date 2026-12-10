@@ -48,8 +48,7 @@ function render(d) {
   $("#results").classList.remove("hidden");
   const o = d.final_run?.outcome;
   $("#outcome").innerHTML = o ? `<h2 style="margin-top:0">The consultation came out <u>${o.resolved === "split" ? "split" : o.resolved === "for" ? "for the proposal" : "against the proposal"}</u></h2>
-    <p>${pct(o.agree_share)} of analysed responses are in themes that agree with the question, ${pct(o.disagree_share)} in themes that disagree (a response in both counts in both).</p>
-    <p>${d.groups.map(t => `${esc(t.name)} was ${stanceText(t.stance)}`).join("; ")}.</p>` : '<p class="muted">No final analysis.</p>';
+    <p>${pct(o.agree_share)} of analysed responses are in themes that agree with the question, ${pct(o.disagree_share)} in themes that disagree (a response in both counts in both).</p>` : '<p class="muted">No final analysis.</p>';
   $("#groups").innerHTML = d.groups.map(t => {
     const m = t.metrics, titles = Object.fromEntries(t.evidence.map(e => [e.id, e.title]));
     return `<div class="card">
