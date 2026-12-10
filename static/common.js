@@ -107,11 +107,11 @@ function compactThemesHtml(themes) {
     const h = t.history || [], prev = h.length > 1 ? h[h.length - 2] : null;
     const change = (t.new ? ' <span class="pill">new</span>' : prev == null ? "" : changeHtml(t.share - prev))
       + (t.position ? ` <span class="pill">${esc(t.position)}</span>` : "");
-    return `<details class="theme compact"><summary>
+    return `<details class="theme compact"><summary><span class="theme-row">
         <span><span class="label">${esc(t.label)}</span>${change}</span>
         <span class="spark-cell">${sparkline(h, 120, 20, "share across runs")}</span>
         <span class="num">${pct(t.share)}<span class="bar"><span style="width:${(t.share / max * 100).toFixed(1)}%"></span></span></span>
-      </summary><p class="desc small">${esc(t.description)}</p></details>`;
+      </span></summary><p class="desc small">${esc(t.description)}</p></details>`;
   }).join("");
 }
 

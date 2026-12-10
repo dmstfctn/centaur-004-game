@@ -169,16 +169,15 @@ a.show-response { color: #00e; white-space: nowrap; }
 
 /* Themes on the play page: one line each, the description on click */
 .theme.compact { display: block; padding: 0; }
-.theme.compact > summary { display: grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center; padding: 6px 0;
-  cursor: pointer; list-style: none; }
-.theme.compact > summary::-webkit-details-marker { display: none; }
-.theme.compact > summary .label::before { content: "▸ "; }
-.theme.compact[open] > summary .label::before { content: "▾ "; }
+/* The summary keeps the browser's own open/closed marker, like every other toggle; the row beside it is a grid */
+.theme.compact > summary { padding: 6px 0; cursor: pointer; }
+.theme.compact .theme-row { display: inline-grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center;
+  width: calc(100% - 1.4em); vertical-align: middle; }
 .theme.compact .num .bar { display: block; }
 .theme.compact .num .bar > span { display: block; height: 100%; background: var(--fg); }
 .theme.compact .desc { margin: 0 0 8px; }
 .theme .change { white-space: nowrap; margin-left: 6px; }
-@media (max-width: 640px) { .theme.compact > summary { grid-template-columns: 1fr 70px; } }
+@media (max-width: 640px) { .theme.compact .theme-row { grid-template-columns: 1fr 70px; } }
 
 /* A new analysis: a notice in the timeline strip until the themes have been on screen */
 .tl-notice { margin-left: auto; white-space: nowrap; flex-shrink: 0; background: var(--fg); color: var(--bg); border: 0; padding: 2px 8px; font: inherit; font-size: small;
