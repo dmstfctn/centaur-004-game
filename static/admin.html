@@ -130,9 +130,13 @@ function show(app) {
 function placeTopBar() { document.body.style.setProperty("--top-h", $("#admin-top").offsetHeight + "px"); }
 addEventListener("resize", placeTopBar);
 
+// The new game form, open, is all there is under the top bar; its button reads Cancel then
 function openNewGame(on) {
   $("#new-game").classList.toggle("hidden", !on);
+  document.body.classList.toggle("new-game-open", on);
   $("#new-game-btn").setAttribute("aria-expanded", String(on));
+  $("#new-game-btn").textContent = on ? "Cancel" : "New game";
+  placeTopBar();
 }
 
 function render() {
@@ -354,12 +358,12 @@ $("#login-btn").addEventListener("click", async () => {
   try { await api("/api/admin/login", { method: "POST", body: { password: $("#password").value } }); $("#password").value = ""; load(); }
   catch (e) { $("#login-msg").textContent = e.message; }
 });
-$("#logout").addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST" }); show(false); });
+$("#logout").addEventListener("click", async () => { openNewGame(false); await api("/api/admin/logout", { method: "POST" }); show(false); });
 // Opening the form from further down the page brings the page back up to it
 $("#new-game-btn").addEventListener("click", () => {
   const on = $("#new-game").classList.contains("hidden");
   openNewGame(on);
-  if (on) scrollTo({ top: 0, behavior: "smooth" });
+  scrollTo(0, 0);
 });
 $("#game-select").addEventListener("change", ev => { gameId = +ev.target.value; selectedRun = null; setHtml("#run-detail", ""); load(); });
 
