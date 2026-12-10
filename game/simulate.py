@@ -1,6 +1,8 @@
 """A simulated game through the HTTP API, for testing, timing and cost. The GM creates a game; simulated players pick
-the scenario's groups through the join link, as a person's browser would, and an external bot asks to join with a
-group of its own, which the GM approves. Each then aligns, locks a goal, changes evidence and starts its agents.
+all but the last of the scenario's groups through the join link, as a person's browser would (the house controller
+plays the last), and an external bot asks to join with a group of its own, which the GM approves. Each aligns, locks a
+goal and switches evidence on (agents write from the start of play); along the way they change an agent's traits, change the alignment
+after the first run, and bring a changed agent up to date.
 
     uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
 
@@ -36,6 +38,8 @@ BOT_GROUP = {"name": "Secondary teachers' union", "type": "trade union", "stance
              "description": "A union representing secondary school teachers across England, Scotland and Wales. Its "
                             "members teach 11 to 18 year olds and deal with pupils' behaviour, concentration and "
                             "wellbeing every day."}
+LATER = {0: "Since the hospital story, many of us have become angrier and less patient with official process.",
+         2: "After hearing from members, the executive now wants to look open to compromise, such as age checks."}
 OWN_GOAL = "Get a theme saying that a ban would hurt grassroots e-sport events and the young people who run them."
 OWN_EVIDENCE = {"title": "Post on a gaming forum, 3 days ago",
                 "content": "Our county league only exists because a drinks brand pays for the venue and the prizes. "
@@ -79,11 +83,12 @@ class Bot:
             say(f"bot {self.plan}: {self.error}")
 
     def _play(self):
-        s = self.wait(lambda s: s["phase"] != "pending", "the GM's approval")
+        s = self.wait(lambda s: s["phase"] != "pending", "the facilitator's approval")
         name = s["group"]["name"]
         if s["phase"] == "declined":
             raise RuntimeError(f"{name} was declined")
-        self.call("POST", "/api/alignment", json={"text": ALIGNMENTS[self.plan % len(ALIGNMENTS)], "confirm": True})
+        alignment = ALIGNMENTS[{0: 0, 1: 1}.get(self.plan, 3)]  # the last is the bot's union
+        self.call("POST", "/api/alignment", json={"text": alignment, "confirm": True})
         s = self.wait(lambda s: s["phase"] == "goal", "goal phase")
         say(f"{name}: suggestions: " + " | ".join(x["goal"][:70] for x in s["suggestions"]))
         if self.plan == 1:  # its own goal
@@ -91,24 +96,49 @@ class Bot:
         else:
             i = {0: 0, 2: 1}.get(self.plan, 2)
             self.call("POST", "/api/goal", json={"goal": s["suggestions"][i]["goal"], "choice": i})
+        if self.plan == 2:  # change three agents' traits; each is rewritten to fit
+            before = s["agents"][:3]
+            for a in before:
+                self.call("PATCH", f"/api/agents/{a['id']}", json={"length": "long", "tone": "angry"})
+            s = self.wait(lambda s: not any(a["rewriting"] for a in s["agents"]), "agent rewrites")
+            for a, b in zip(before, s["agents"]):
+                say(f"{name}: agent {a['number']} was {a['name']} ({a['summary']}), now {b['name']} ({b['summary']}; {b['traits']})")
         t0 = time.time()
         s = self.wait(lambda s: s.get("evidence_ready"), "evidence")
         say(f"{name}: goal locked; evidence ready after {time.time() - t0:.0f}s: "
-            + "; ".join(f"{e['type']}: {e['title'][:40]}" for e in s["evidence"]))
-        if self.plan == 0:  # switch one piece off and look at the example
-            self.call("PATCH", f"/api/evidence/{s['evidence'][-1]['id']}", json={"active": False})
+            + "; ".join(f"{e['type']}{' (on)' if e['active'] else ''}: {e['title'][:40]}" for e in s["evidence"]))
+        if any(e["active"] for e in s["evidence"]):
+            raise RuntimeError("generated evidence should start switched off")
+        on = {0: s["evidence"][:-1], 1: [e for e in s["evidence"] if e["type"] == "rumour"]}.get(self.plan, s["evidence"])
+        for e in on:
+            self.call("PATCH", f"/api/evidence/{e['id']}", json={"active": True})
+        if self.plan == 0:  # look at the example
             t0 = time.time()
             ex = self.call("POST", "/api/example")
             say(f"{name}: example in {time.time() - t0:.0f}s: {ex['text'][:120]}…")
         if self.plan == 1:
             self.call("POST", "/api/evidence", json=OWN_EVIDENCE)
-        n = self.call("POST", "/api/start")["agents"]
-        say(f"{name}: started {n} agents")
-        if self.plan == 2:  # after the first analysis, keep only the first two pieces
+        say(f"{name}: evidence on: " + ", ".join(e["type"] for e in on))
+        if self.plan in (0, 2):  # after the first analysis, change the alignment
             s = self.wait(lambda s: s["analysis"]["run"] or s["game"]["status"] != "play", "first run")
-            for e in s["evidence"][2:]:
-                self.call("DELETE", f"/api/evidence/{e['id']}")
-            say(f"{name}: after run 1, kept two pieces of evidence")
+            if s["game"]["status"] != "play":
+                return
+            self.call("POST", "/api/alignment", json={"text": alignment + " " + LATER[self.plan]})
+            say(f"{name}: changed the alignment after run 1")
+            if self.plan == 2:  # keep two pieces of evidence, and bring the changed agent up to date
+                for e in s["evidence"][2:]:
+                    self.call("DELETE", f"/api/evidence/{e['id']}")
+                s = self.state()
+                behind = [a for a in s["agents"] if a["behind_alignment"] and a["editable"]]
+                if behind:
+                    self.call("POST", f"/api/agents/{behind[0]['id']}/realign")
+                    s = self.wait(lambda s: not any(a["rewriting"] for a in s["agents"]), "realign")
+                    a = next(a for a in s["agents"] if a["id"] == behind[0]["id"])
+                    say(f"{name}: updated agent {a['number']} for the new alignment: {a['name']} ({a['summary']}), "
+                        f"behind {a['behind_alignment']}")
+                else:
+                    say(f"{name}: no changed agent left to update: "
+                        + ", ".join(a["status"] for a in s["agents"] if a["edited"]))
 
 
 def admin_password() -> str:
@@ -138,7 +168,7 @@ def main():
     view = gm.get(f"/api/admin/state?game={gid}").json()["view"]
     code = view["game"]["join_code"]
     players = []
-    for t in view["groups"]:  # players pick the scenario's groups on the join page
+    for t in view["groups"][:-1]:  # players pick the scenario's groups on the join page; the house controller gets the last
         link = gm.post(f"/api/join/{code}", json={"group_id": t["id"]}).raise_for_status().json()["link"]
         players.append(link.split("t=", 1)[1])
     r = gm.post(f"/api/join/{code}/bot", json=BOT_GROUP)  # an external bot brings its own group
@@ -178,12 +208,18 @@ def main():
     v = gm.get(f"/api/admin/state?game={gid}").json()["view"]
     report = {"game": gid, "minutes": round((time.time() - start) / 60, 1), "outcome": res["final_run"] and res["final_run"]["outcome"],
               "themes": [(t["label"], t["share"], t["position"]) for t in res["themes"]],
-              "groups": [{"name": t["name"], "key": t["key"], "bot": t["bot"], "goal": t["goal"], "metrics": t["metrics"], "series": t["series"],
+              "groups": [{"name": t["name"], "key": t["key"], "bot": t["bot"], "house": t["house"], "goal": t["goal"],
+                          "alignment_versions": len(t["alignment_history"]), "agents_rewritten": sum(a["rewrites"] > 0 for a in t["agents"]),
+                          "agents_changed": sum(bool(a["edited"]) for a in t["agents"]),
+                          "evidence_on_at_end": [e["type"] for e in t["evidence"] if e["active"]],
+                          "evidence_rich": sum(x["evidence_rich"] for x in t["submissions"]),
+                          "metrics": t["metrics"], "series": t["series"],
                          "goal_matches": [(m["level"], m["theme"]) for m in t["goal_matches"]],
                          "submitted": len(t["submissions"]),
                          "screened_out": sum(x["screen"] in ("set aside", "flagged") for x in t["submissions"]),
                          "near_duplicates_set_aside": sum(x["near_duplicate_set_aside"] for x in t["submissions"]),
                          "invented": sum(x["invented"] for x in t["submissions"]),
+                         "sources_found": [x["source_found"] for x in t["submissions"] if x["source_found"]],
                          "words": [x["words"] for x in t["submissions"]]} for t in res["groups"]],
               "runs": [{k: r[k] for k in ("number", "final", "status", "analysed", "cost")} | {"took": round((r["finished_at"] or 0) - (r["started_at"] or 0))}
                        for r in v["runs"]],

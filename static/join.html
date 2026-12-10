@@ -5,20 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Join the game</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:,">
 </head>
 <body>
 <main>
-  <div class="row"><h1 class="grow" id="title">Join the game</h1><span id="crumbs"></span></div>
   <p class="msg bad" id="error"></p>
   <div id="intro" class="hidden">
     <p class="muted" id="time"></p>
-    <div class="card">
-      <h2 style="margin-top:0">The consultation</h2>
-      <p class="prose" id="context"></p>
-      <p class="question" id="question"></p>
-    </div>
     <h2>Pick your group</h2>
-    <p class="muted small">You play one group for the whole game. Once you pick, no one else can.</p>
     <div id="groups"></div>
     <p class="msg" id="msg"></p>
   </div>
@@ -42,10 +36,7 @@ async function load() {
   } catch (e) { $("#error").textContent = e.message; return; }
   const s = state.scenario;
   document.title = s.title;
-  $("#title").textContent = s.title;
-  $("#crumbs").innerHTML = statusCrumbs(state.status);
-  $("#context").textContent = s.context;
-  $("#question").textContent = s.question;
+  consultation(s, state.clock);
   if (!$("#picked").classList.contains("hidden")) return;
   $("#intro").classList.remove("hidden");
   $("#groups").innerHTML = state.groups.map(t => `<div class="card">
@@ -56,7 +47,7 @@ async function load() {
 }
 
 function tick() {
-  if (state) $("#time").textContent = state.status === "setup" ? timeLeft(state.clock) : "Setup is over: groups can no longer be picked.";
+  if (state) $("#time").textContent = state.status === "setup" ? "" : "Setup is over: groups can no longer be picked.";
 }
 
 $("#groups").addEventListener("click", async ev => {

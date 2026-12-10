@@ -64,19 +64,13 @@ function timeLeft(c) {
   return "ended";
 }
 
+// Days are counted from 1: the first day of the consultation is day 1, and its last is day `days`
+function dayNumber(d, days = Infinity) { return Math.max(1, Math.min(days, Math.floor(d) + 1)); }
+
 function gameDay(c) {
   if (!c.play_started_at) return null;
   const t = Math.min(now(), c.play_ends_at);
   return Math.max(0, Math.min(c.days, (t - c.play_started_at) / (c.play_ends_at - c.play_started_at) * c.days));
-}
-
-// The game's stage as breadcrumbs: setup > play > analysis > results, the current one underlined
-function statusCrumbs(status) {
-  const current = { setup: 0, preparing: 0, play: 1, analysing: 2, results: 3 }[status];
-  const steps = ["setup", "play", "analysis", "results"];
-  return `<span class="crumbs" aria-label="Game stage: ${esc(status)}">` + steps.map((label, i) =>
-    `<span class="${i === current ? "current" : ""}" ${i === current ? 'aria-current="step"' : ""}>${label}</span>`)
-    .join('<span class="sep" aria-hidden="true">&gt;</span>') + "</span>";
 }
 
 // A series across runs as a tiny line; null where there's no value
@@ -104,18 +98,130 @@ function themeHtml(t, max) {
   </div>`;
 }
 
+// The themes, one line each: label, change since the last analysis, share across runs, share now. Click for the
+// description.
+function compactThemesHtml(themes) {
+  if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
+  const max = Math.max(...themes.map(t => t.share), 0.01);
+  return themes.map(t => {
+    const h = t.history || [], prev = h.length > 1 ? h[h.length - 2] : null;
+    const change = (t.new ? ' <span class="pill">new</span>' : prev == null ? "" : changeHtml(t.share - prev))
+      + (t.position ? ` <span class="pill">${esc(t.position)}</span>` : "");
+    return `<details class="theme compact"><summary><span class="theme-row">
+        <span><span class="label">${esc(t.label)}</span>${change}</span>
+        <span class="spark-cell">${sparkline(h, 120, 20, "share across runs")}</span>
+        <span class="num">${pct(t.share)}<span class="bar"><span style="width:${(t.share / max * 100).toFixed(1)}%"></span></span></span>
+      </span></summary><p class="desc small">${esc(t.description)}</p></details>`;
+  }).join("");
+}
+
+function changeHtml(d) {
+  const pts = Math.abs(d * 100);
+  if (pts < 0.05) return ' <span class="change muted small" title="no change since the last analysis">–</span>';
+  const up = d > 0;
+  return ` <span class="change small" title="${up ? "up" : "down"} ${pts.toFixed(1)} points since the last analysis">${up ? "▲" : "▼"} ${pts.toFixed(1)}</span>`;
+}
+
 function themesHtml(themes) {
   if (!themes.length) return '<p class="muted">No themes yet: the first analysis hasn\'t run.</p>';
   const max = Math.max(...themes.map(t => t.share), 0.01);
   return themes.map(t => themeHtml(t, max)).join("");
 }
 
-function eventsHtml(events) {
+function eventsHtml(events, days) {
   if (!events.length) return '<p class="muted">Nothing in the news yet.</p>';
   return `<ul class="events">${events.slice().reverse().map(e =>
-    `<li><span class="muted small">Day ${Math.round(e.day)}</span> <strong>${esc(e.title)}</strong><br>${esc(e.text)}</li>`).join("")}</ul>`;
+    `<li><span class="muted small">Day ${dayNumber(e.day, days)}</span> <strong>${esc(e.title)}</strong><br>${esc(e.text)}</li>`).join("")}</ul>`;
 }
 
 function stanceText(stance) { return stance === "for" ? "in favour" : "against"; }
 
 function wordCount(s) { return (s.trim().match(/\S+/g) || []).length; }
+
+// ---------------------------------------------------------------- the consultation header (player pages)
+// The context, the question and the time left in this stage, in black at the top of the page. Once it has scrolled
+// away, a one-line bar with the question and the time stays at the top; clicking it shows the whole header over the
+// page, and clicking again or scrolling closes it. Call consultation(scenario, clock) on every load.
+
+let consult = null;
+
+function consultTime(c) {
+  if (!c) return "";
+  if (c.status === "setup") return `<strong>${duration(c.setup_ends_at - now())} remaining</strong>`;
+  if (c.status === "preparing") return "<strong>Preparing agents…</strong>";
+  if (c.status === "play") return `Day ${dayNumber(gameDay(c), c.days)} of ${c.days}, <strong>${duration(c.play_ends_at - now())} remaining</strong>`;
+  if (c.status === "analysing") return "<strong>Analysing consultation...</strong>";
+  return "<strong>Results</strong>";
+}
+
+function consultInner(more) {
+  return `<div class="consult-cols ${more ? "consult-more" : ""}"><div><h2>Consultation</h2><p class="prose consult-context"></p></div>
+      <div class="consult-aside"></div></div>
+    <div class="consult-line"><p class="consult-q"></p><p class="consult-time"></p></div>`;
+}
+
+// A second column beside the description (the play page puts the themes there); empty leaves one column
+function consultAside(html) {
+  if (!consult) return;
+  for (const el of [consult.header, consult.bar]) {
+    setHtml($(".consult-aside", el), html);
+    el.classList.toggle("has-aside", !!html);
+  }
+}
+
+// Show the whole consultation section: scroll up to it if it's near, otherwise open the bar over the page
+function consultShow() {
+  if (!consult) return;
+  if (!consult.bar.hidden) consult.setOpen(true);
+  else consult.header.scrollIntoView({ behavior: "smooth" });
+}
+
+// The consultation section and its bar go first on the page, or after `after`; `fixedAbove` is a bar that stays
+// at the top of the screen above them (the facilitator's), so the one-line bar shows once the section is behind it
+function consultation(scenario, clock, after = null, fixedAbove = null) {
+  if (!consult) {
+    const header = document.createElement("header");
+    header.className = "consult";
+    header.setAttribute("aria-label", "The consultation");
+    header.innerHTML = consultInner(false);
+    const bar = document.createElement("div");
+    bar.className = "consult-bar";
+    bar.hidden = true;
+    bar.setAttribute("role", "button");
+    bar.tabIndex = 0;
+    bar.setAttribute("aria-expanded", "false");
+    bar.title = "Show the consultation in full";
+    bar.innerHTML = consultInner(true);
+    if (after) after.after(header, bar); else document.body.prepend(header, bar);
+    consult = { header, bar, clock: null, openedAt: 0 };
+
+    const setOpen = on => {
+      bar.classList.toggle("open", on);
+      bar.setAttribute("aria-expanded", String(on));
+      bar.title = on ? "Close" : "Show the consultation in full";
+      consult.openedAt = scrollY;
+    };
+    consult.setOpen = setOpen;
+    // Clicking the bar opens and closes it, except clicks on things inside it (a theme to open, a link)
+    bar.addEventListener("click", e => { if (!e.target.closest(".consult-aside, a, button")) setOpen(!bar.classList.contains("open")); });
+    bar.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bar.click(); } });
+    addEventListener("scroll", () => { if (bar.classList.contains("open") && Math.abs(scrollY - consult.openedAt) > 8) setOpen(false); },
+      { passive: true });
+    new IntersectionObserver(([e]) => {
+      bar.hidden = e.isIntersecting;
+      if (e.isIntersecting) setOpen(false);
+    }, { rootMargin: `-${fixedAbove?.offsetHeight || 0}px 0px 0px 0px` }).observe(header);
+    setInterval(consultTick, 1000);
+  }
+  for (const el of [consult.header, consult.bar]) {
+    $(".consult-context", el).textContent = scenario.context;
+    $(".consult-q", el).textContent = scenario.question;
+  }
+  consult.clock = clock;
+  consultTick();
+}
+
+function consultTick() {
+  const html = consultTime(consult.clock);
+  for (const el of [consult.header, consult.bar]) { const t = $(".consult-time", el); if (t.innerHTML !== html) t.innerHTML = html; }
+}

@@ -1,14 +1,17 @@
-/* Plain on purpose: default text colour on white, the default serif, default sizes, browser-default controls.
-   Areas are separated by 1px solid black. Only layout lives here. See /styleguide for every element and module. */
+/* Plain on purpose: black on white, the default serif, default sizes, browser-default controls. Areas are separated
+   by 1px solid lines. Only layout lives here. See /styleguide for every element and module.
+   The facilitator's pages and the results (<body class="dark">) are the same, white on black. */
 
-:root { color-scheme: light; --line: 1px solid #000; }
+:root { color-scheme: light; --fg: #000; --bg: #fff; --line: 1px solid var(--fg); }
 * { box-sizing: border-box; }
-body { margin: 0; background: #fff; font-family: Times, "Times New Roman", serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: Times, "Times New Roman", serif; }
+body.dark { color-scheme: dark; --fg: #fff; --bg: #000; --line: 1px solid var(--fg); }
+body.dark a { color: var(--fg); }
 main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
 
 /* Areas */
 .card { border: var(--line); padding: 14px 16px; margin: 10px 0; }
-.question { border-left: var(--line); padding-left: 12px; margin: 10px 0; }
+.question { border-left: 3px solid var(--fg); padding-left: 12px; margin: 10px 0; font-weight: bold; font-size: 1.2em; }
 pre { border: var(--line); padding: 10px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
 .log { max-height: 260px; overflow-y: auto; white-space: pre; word-break: normal; }
 .prose { white-space: pre-wrap; }
@@ -25,15 +28,11 @@ nav { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
 /* .muted, .small and .big mark secondary, fine-print and headline-number text in the markup: unstyled for now */
 .pill { border: var(--line); padding: 0 4px; white-space: nowrap; }
 
-/* Game status breadcrumbs: setup > play > analysis > results, the current one underlined */
-.crumbs { white-space: nowrap; }
-.crumbs .sep { margin: 0 .3em; }
-.crumbs .current { text-decoration: underline; }
 
 /* Forms */
 label { display: block; margin: 8px 0 3px; }
 input[type=text], input[type=password], input[type=number], textarea, select { width: 100%; }
-textarea { min-height: 160px; resize: vertical; }
+textarea { min-height: 160px; resize: vertical; font-family: inherit; font-size: inherit; }
 .msg { margin: 8px 0; min-height: 1.4em; }
 .msg.bad:not(:empty)::before { content: "Error: "; }
 
@@ -46,27 +45,71 @@ textarea { min-height: 160px; resize: vertical; }
 .evidence { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: var(--line); }
 .evidence > input { margin-top: 4px; }
 .evidence .content { grid-column: 2; }
-.evidence.off .content { text-decoration: line-through; }
+.evidence.off .content { opacity: .75; }
 
 /* Tables */
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: var(--line); vertical-align: top; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.clickable { cursor: pointer; } tr.clickable:hover td { text-decoration: underline; }
-tr.selected { outline: 2px solid #000; }
+tr.selected { outline: 2px solid var(--fg); }
 
 /* Themes: share bar and sparkline */
 .theme { display: grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: var(--line); }
 .theme .desc { grid-column: 1 / -1; }
 .bar { height: 8px; border: var(--line); }
-.bar > div { height: 100%; background: #000; }
+.bar > div { height: 100%; background: var(--fg); }
 .spark { width: 120px; height: 28px; }
-.spark polyline { fill: none; stroke: #000; stroke-width: 1; }
-.spark circle { fill: #000; }
+.spark polyline { fill: none; stroke: var(--fg); stroke-width: 1; }
+.spark circle { fill: var(--fg); }
 
 /* Timeline of world events */
 .events { list-style: none; padding: 0; margin: 0; }
 .events li { padding: 6px 0; border-bottom: var(--line); }
+
+/* The agent timeline: game days left to right, a window of days at a time, scrolling across the consultation.
+   Each agent is a square at its writing time: hollow still to write, half filled writing, filled submitted, striped
+   set aside by the screen, dashed while being rewritten. Events hang from the top as small triangles. */
+.timeline { position: relative; overflow-x: auto; overflow-y: hidden; border: var(--line); }
+.timeline .track { position: relative; }
+.tl-day { position: absolute; top: 0; bottom: 0; border-left: 1px dotted var(--fg); padding-left: 2px; font-size: x-small; line-height: 1.2; }
+.tl-now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--fg); }
+.tl-now.end { margin-left: -2px; }
+.tl-now.end span { left: auto; right: 3px; }
+.tl-now span { position: absolute; top: 0; left: 3px; font-size: x-small; line-height: 1.2; white-space: nowrap; background: var(--bg); }
+.tl-event { position: absolute; top: 13px; width: 0; height: 0; padding: 0; margin-left: -6px; cursor: pointer;
+  border: 6px solid transparent; border-top: 9px solid var(--fg); border-bottom: 0; background: none; }
+.tl-agent { position: absolute; width: 11px; height: 11px; padding: 0; margin-left: -5px; cursor: pointer;
+  border: 1px solid var(--fg); background: var(--bg); }
+.tl-agent.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
+.tl-agent.submitted { background: var(--fg); }
+.tl-agent.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
+.tl-agent.rewriting { border-style: dashed; }
+.tl-agent.selected, .tl-event.selected { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tl-empty { position: absolute; left: 8px; bottom: 4px; margin: 0; }
+
+/* The strip holding the timeline on the play page: full width, fixed (sticky) just under the one-line consultation
+   bar (8px padding top and bottom around one 1.25 line), with a black line below; the page scrolls behind it */
+.tl-strip { position: sticky; top: calc(1.25rem + 16px); z-index: 5; background: var(--bg); padding: 10px 16px 8px;
+  border-bottom: 1px solid #000; }
+.tl-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; min-height: 1.6em; }
+.tl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: small; min-width: 0; }
+.tl-keys > span { white-space: nowrap; }
+.tl-key { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--fg); vertical-align: -1px; background: var(--bg); }
+.tl-key.writing { background: linear-gradient(to top, var(--fg) 50%, var(--bg) 50%); }
+.tl-key.submitted { background: var(--fg); }
+.tl-key.aside { background: repeating-linear-gradient(45deg, var(--fg) 0 2px, var(--bg) 2px 4px); }
+.tl-key-event { display: inline-block; width: 0; height: 0; vertical-align: 0; border: 6px solid transparent; border-top: 9px solid var(--fg);
+  border-bottom: 0; }
+/* An analysis: a T standing on the bottom of the timeline */
+.tl-run, .tl-key-run { position: absolute; width: 11px; height: 10px; padding: 0; margin-left: -5px; cursor: pointer; background: none;
+  border: 0; border-top: 3px solid var(--fg); }
+.tl-run::after, .tl-key-run::after { content: ""; position: absolute; left: 4px; top: 0; width: 3px; height: 7px; background: var(--fg); }
+.tl-key-run { position: relative; display: inline-block; margin-left: 0; vertical-align: -1px; cursor: default; }
+.tl-run.selected { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tl-pop { position: absolute; z-index: 6; max-width: 360px; background: var(--bg); border: var(--line); padding: 8px 10px;
+  box-shadow: 2px 2px 0 var(--fg); }
+.roster select { width: auto; max-width: 100%; }
 
 /* Results: one card per group, small charts of each metric across runs */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 20px; }
@@ -76,9 +119,102 @@ tr.selected { outline: 2px solid #000; }
 .controls button { margin: 2px 0; }
 .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; }
 
+/* The facilitator's page: a top bar, the new game form under it when open, then the consultation section */
+#top { display: contents; }  /* so the top bar sticks for the whole page, not just its own box */
+.admin-top { position: sticky; top: 0; z-index: 11; background: var(--bg); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: var(--line); }
+.admin-top label { margin: 0; }
+.admin-top select { width: auto; max-width: min(420px, 45vw); }
+.admin-new { padding: 4px 16px 14px; border-bottom: var(--line); }
+.admin-new > div { max-width: 1100px; margin: 0 auto; }
+body.dark .tl-strip { border-bottom: var(--line); }
+body.new-game-open :is(.consult, .consult-bar, #s-timeline, main) { display: none !important; }
+body.admin .consult-bar { top: var(--top-h, 0px); }
+body.admin .tl-strip { top: calc(var(--top-h, 0px) + 1.25rem + 16px); }
+.tl-event.upcoming { opacity: .35; }
+.admin-controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+
 @media (max-width: 600px) {
   main { padding: 16px; }
   .theme { grid-template-columns: 1fr 70px; }
   .theme .spark-cell { display: none; }
   th.hide-narrow, td.hide-narrow { display: none; }
+}
+
+/* The consultation header on the player pages: black, full width, then a one-line bar fixed at the top once it has
+   scrolled away. The open bar shows the whole header over the page. */
+.consult, .consult-bar { background: #000; color: #fff; padding: 14px 16px; }
+.consult h2, .consult-bar h2 { font-size: 1em; margin: 0; }
+.consult p, .consult-bar p { margin: 0; }
+.consult-context { max-width: 42em; margin-bottom: 14px !important; }
+.consult-line { display: flex; gap: 24px; align-items: baseline; line-height: 1.25; }
+.consult-q { flex: 1; font-weight: bold; }
+.consult-time { white-space: nowrap; }
+.consult-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding-top: 8px; padding-bottom: 8px; cursor: pointer;
+  max-height: 100vh; overflow-y: auto; }
+.consult-bar .consult-more { display: none; }
+.consult-bar:not(.open) .consult-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.consult-bar.open { padding-top: 14px; padding-bottom: 14px; }
+.consult-bar.open .consult-more { display: block; }
+/* With a second column (the themes on the play page): the description left, the column right; stacked when narrow */
+.consult, .consult-bar { --fg: #fff; --bg: #000; --line: 1px solid #fff; }
+.consult.has-aside .consult-cols, .consult-bar.open.has-aside .consult-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 32px; margin-bottom: 14px; }
+.has-aside .consult-context { margin-bottom: 0 !important; }
+.consult-aside:empty { display: none; }
+.consult-aside .analysis-note { margin-bottom: 6px !important; }
+.consult-aside .theme.compact > summary { cursor: pointer; }
+@media (max-width: 800px) {
+  .consult.has-aside .consult-cols, .consult-bar.open.has-aside .consult-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+body.dark .consult, body.dark .consult-bar { border-bottom: var(--line); }
+
+/* Play page sections: a heading and the note under it read as one block */
+main section h2, main section h3 { margin-bottom: 0; }
+main section :is(h2, h3) + p { margin-top: 0; }
+.response-counts { white-space: nowrap; }
+.msg.bad:empty { display: none; }  /* no error, no space */
+
+/* The play page: section headings the size of h3 */
+body.play main h2 { font-size: 1.17em; }
+a.show-response { color: var(--fg); text-decoration: underline; white-space: nowrap; }
+.has-response > td { border-bottom: 0; }  /* the agent's row and its open response read as one */
+.response-row > td { border-bottom: var(--line); padding-top: 0; }
+.response-row .card { contain: inline-size; }  /* an open response doesn't widen the table's columns */
+
+/* Themes on the play page: one line each, the description on click */
+.theme.compact { display: block; padding: 0; }
+/* The summary keeps the browser's own open/closed marker, like every other toggle; the row beside it is a grid */
+.theme.compact > summary { padding: 6px 0; cursor: pointer; }
+.theme.compact .theme-row { display: inline-grid; grid-template-columns: 1fr 120px 90px; gap: 4px 16px; align-items: center;
+  width: calc(100% - 1.4em); vertical-align: middle; }
+.theme.compact .num .bar { display: block; }
+.theme.compact .num .bar > span { display: block; height: 100%; background: var(--fg); }
+.theme.compact .desc { margin: 0 0 8px; }
+.theme .change { white-space: nowrap; margin-left: 6px; }
+@media (max-width: 640px) { .theme.compact .theme-row { grid-template-columns: 1fr 70px; } }
+
+/* A new analysis: a notice in the timeline strip until the themes have been on screen */
+.tl-notice { margin-left: auto; white-space: nowrap; flex-shrink: 0; background: var(--fg); color: var(--bg); border: 0; padding: 2px 8px; font: inherit; font-size: small;
+  font-weight: bold; cursor: pointer; }
+.tl-run.upcoming { opacity: .35; }
+.tl-run.latest { outline: 1px solid var(--fg); outline-offset: 2px; }
+
+/* The play page scrolls past its end, so the consultation section can always scroll away into the one-line bar:
+   the last content can rise to just under the bar and the timeline */
+body.play main { padding-bottom: calc(100vh - 160px); }
+/* More room before the play page's main sections: three lines before Evidence and Your agents, one more line
+   before Example submission */
+#s-evidence, #s-roster { padding-top: 3lh; }
+#s-example { padding-top: 1lh; }
+
+/* Contents on the play page: a short list in the left margin, only when the screen leaves room beside the column */
+.toc { position: fixed; left: 16px; width: 140px; z-index: 4; display: none; }
+.toc a { color: var(--fg); }
+.toc a.current { font-weight: bold; }
+.toc ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.toc li { padding: 2px 0; }
+@media (min-width: 1400px) {
+  .toc:not(.hidden) { display: block; }
+  /* the links that would sit above the group name move to the right, level with the contents */
+  body.play .page-links { position: fixed; right: 16px; width: 140px; z-index: 4; margin: 0; display: block; text-align: right; }
 }

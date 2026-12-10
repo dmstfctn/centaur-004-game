@@ -4,9 +4,10 @@ Where the build stands, for whoever picks it up next. The design is [game-design
 
 ## Status
 
-Every part of the design is built and runs end to end:
+Every part of the design (version 3) is built and runs end to end:
 
-- Setup (join, pick a group, alignment), preparing (personas, three suggested goals, evidence in the background), play (goal, briefing with the example submission, agents writing on the pace curve, world events), screening on arrival, analysis runs every few minutes, the final run, and results.
+- Setup (join, pick a group, alignment), preparing (personas, three suggested goals, evidence in the background), play (agents writing on the pace curve from the start, goal, evidence with the example submission, world events), screening on arrival, analysis runs every few minutes, the final run, and results.
+- Version 3: the auto bot for unclaimed groups; the alignment editable through play, with personas of agents still to write rewritten from it; agents' traits editable by the player (persona rewritten to fit) and "Update for new alignment" for changed agents; the agent timeline; three pieces of evidence (academic study, newspaper article, rumour), all off at first; rumours as leads for agents' own evidence; "evidence rich" labels on the player's responses; the facilitator's page white on black. The player and results pages were reworked after that (see "Interface after version 3").
 - The GM's page, the player's page, the results page, the bot API with its instructions at `/bots`, the export (JSON and CSV zip), and `/styleguide`.
 - `game.simulate` plays a whole game through the HTTP API: three simulated players on the scenario's groups and one external bot with its own group.
 
@@ -14,7 +15,9 @@ Tested:
 
 - Two simulated games on gpt-4.1-mini (1 min setup, 5 min play, 8 agents per group, runs every 2 min): every run done, no bot or server errors, about $0.08 each.
 - One game played by hand in the browser as a player, through every phase from joining to results, with the GM page alongside.
-- Total test spend so far: about $0.25 of the $5 allowed.
+- Version 3: two simulated games on gpt-4.1-mini (1 min setup, 6 min play, 8 agents per group, runs every 2 min), with the auto bot on one group, trait changes, an alignment change after run 1 and an "update for new alignment"; no errors, about $0.10 each. One game played by hand in the browser (one player, two auto bot groups), checking the timeline, the roster's trait changes, the alignment change, the update button, evidence-rich labels, and the dark facilitator and results pages.
+- The interface changes after version 3 were checked in the browser, mostly on a finished game, at 680px, 800px and 1440px wide. The live phases (setup and goal, the countdown, the "Themes updated" notice on a real new analysis) were checked only by faking times or in code: play a fresh game before an event.
+- Total test spend so far: about $0.55 of the $5 allowed.
 
 ## Decisions made during the build
 
@@ -39,7 +42,34 @@ These aren't spelled out in the design and were judgement calls:
 - **Not yet tested:** a full-size game (3 groups × 30 agents, 30 min, gpt-4.1); the OpenAI rate limits at that size; a deploy to Hetzner.
 - themefinder sometimes logs a warning when a theme label is too long; it retries by itself and the run carries on.
 
+## Decisions made building version 3
+
+- **"GM" stays in the code** (`admin` pages and API, comments); only what people read says "facilitator".
+- **Persona rewrites** keep the agent's number but give it a new name and everything else, fitted to its traits and the alignment as it stands. The prompt lists the main points of the group's other members so the new one makes a different point. An agent waits to write while it's being rewritten (`agents.persona_pending`); a restart clears that and the old persona stands.
+- **Trait changes take effect at once** (the four traits and the word range are saved before the rewrite), so the agents table never shows the old traits.
+- **Alignment rewrites** wait `[game.agents] rewrite_delay_seconds` (5) after the last change, then rewrite every agent still to write that the player hasn't changed, in one go. Every version of the alignment is in `alignment_log`, every rewrite in `agent_edits`.
+- **Editing the alignment in setup** is allowed through the API after confirming, but the page only offers it again once play starts.
+- **The example submission** is cached per active evidence, alignment version and the first agent's persona, so it's rewritten when any of them changes.
+- **The auto bot** (called the house controller in the code: `groups.house`, `house_moves`, `house_alignment`) writes its group's alignment with an LLM at the end of setup (before the personas), then in play locks a random suggestion, switches on a random, non-empty selection of the evidence, once. It has no token.
+- **Rumours.** An agent that takes up a rumour must first name the source it found (`followed_up` in its structured answer, stored as `submissions.source_found` and shown with the response), then cite it; that counts as evidence of its own. Without the separate field, gpt-4.1-mini mostly repeated the rumour. Take-up is still low on mini (1 to 2 of 8 agents with a rumour on): check on gpt-4.1.
+- **Evidence types** are fixed in order and the type stored is the one asked for, whatever the model calls it, so the rumour is always labelled `rumour`.
+- **Database changes** are added to an existing database on start (new columns and tables only).
+
+## Interface after version 3
+
+Changes made by hand-testing the pages after version 3. `game-design.md` §14 describes the result.
+
+- **The consultation section** (`consultation()` and `consultAside()` in `common.js`) opens the join, play and results pages: black, full width, the context, the question and the time left in the stage ("Day X of Y, mm:ss remaining" in play, "Analysing consultation..." in analysis, "Results" after). Once it scrolls away, a one-line bar with the question and time stays fixed at the top; clicking it opens the whole section over the page, clicking again or scrolling closes it. The play page scrolls past its end so the section can always scroll away.
+- **Themes live in that section** on the play and results pages, beside the description (stacked below 800px), one line each: label, change since the last analysis (▲/▼ points, or "new"), sparkline, share; the description opens on click. On results each also shows agree, disagree or unclear. Players never see which themes match their goal (no mapping before the results).
+- **New analysis notice.** When an analysis lands and the themes aren't on screen, "Themes updated HH:MM ↑" shows in the timeline strip and "(New themes)" in the tab title, until the themes have been on screen; clicking it opens the bar or scrolls up. What's been seen is kept in the browser's localStorage per group, so another browser starts with nothing to announce.
+- **The agent timeline** is a strip fixed under the bar: 30 days at once by default (`[game.timeline] window_days`, copied into each game when it's created), days counted from 1 everywhere, agents as squares, news as triangles, analysis runs as T marks along the bottom (faded until due, the latest outlined; scheduled times, not when a run actually finished). Clicking a mark opens a popup; an agent's has "view", which scrolls to its row and makes its name bold until the next click. A key and a "Current time" button sit under it.
+- **The play page** is one centred column: goal, alignment, evidence, example submission, agents (ordered by who writes next; responses open in their rows). From 1400px wide a fixed contents list sits on the left (the section in view in bold; its heading turns into "top" once scrolled) and the Results link on the right.
+- **Removed:** the stats strip, the breadcrumbs (and `statusCrumbs`), the news list (the news is on the timeline), the separate responses section, the dark results page (only its top section is black now).
+- **The facilitator's page** has the same consultation section, under a top bar that stays on screen (`--top-h` moves the consultation bar and the timeline strip down under it). Its timeline shows every world event and analysis from the start of play, those to come faded; the "view" link on an analysis opens the run it matches (the final run, or the run started within half an interval of that time). The world events list is gone. The timeline is hidden until play starts, since play times are only set then.
+- **Agents write from the start of play.** There's no "start my agents" button (or `POST /api/start`): `start_play` gives every playing group's agents their times on the pace curve, and the briefing phase is gone (phases in play are `goal` and `writing`, which begins when the goal is locked). Agents due before their group's goal is locked write from the alignment alone, with no evidence, and are told the goal isn't settled. The pace curve starts low, so few do.
+- **Browsers.** The pages use `:has()`, the `lh` unit, `contain: inline-size` and `Array.findLastIndex`: Safari 16.4, Firefox 120 and Chrome 111 or later. On older Safari the timeline fails with a script error.
+
 ## Local test setup
 
-- `.claude/launch.json` has `game` (the real database and password) and `game-test` (a throwaway admin password and `var/ui-test.db`). The parent folder's `.claude/launch.json` also has a `centaur-004-test` entry, because the desktop app's preview reads that file.
+- `.claude/launch.json` (git-ignored) has `game-test`: a throwaway admin password and `var/v3-test.db`.
 - `.env` holds the OpenAI key and is git-ignored.

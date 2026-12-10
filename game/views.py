@@ -1,5 +1,5 @@
-"""What each side sees (design §9): the player's (or bot's) view of their group, the GM's view of a game, the results,
-and the export."""
+"""What each side sees (design §9): the player's (or bot's) view of their group, the facilitator's view of a game (the
+GM in the code), the results, and the export."""
 
 import csv
 import io
@@ -68,9 +68,12 @@ def group_view(group: dict) -> dict:
     out = {
         "game": {"id": g["id"], "status": g["status"], "clock": G.clock(g), "scenario": G.scenario_public(g),
                  "next_run_at": next_run_at(g), "run_interval_minutes": s["runs"]["interval_minutes"]},
-        "group": {k: group[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment", "bot", "approval")},
+        "group": {k: group[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment",
+                                        "alignment_version", "bot", "house", "approval")},
         "phase": phase,
         "alignment_questions": G.ALIGNMENT_QUESTIONS,
+        "trait_options": {k: list(dict.fromkeys(s["personas"][k])) for k in G.TRAITS},
+        "timeline_window_days": s["timeline"]["window_days"],
         "confirmed": bool(group["confirmed_at"]),
         "events": [{k: e[k] for k in ("day", "at", "title", "text")} for e in G.events_so_far(g["id"])],
         "analysis": public_themes(g["id"]),
@@ -81,12 +84,27 @@ def group_view(group: dict) -> dict:
         out["goal"] = {"text": group["goal"], "themes": group["goal_themes"], "locked_at": group["goal_locked_at"]}
         out["evidence"] = G.evidence_of(group["id"])
         out["evidence_ready"] = bool(out["evidence"])
-        cached = one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], G.evidence_key(group["id"]))
+        key = G.example_key(group["id"])
+        cached = one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], key)
         out["example"] = cached["text"] if cached else None
+        out["example_key"] = key
     if phase not in ("open", "alignment", "ready", "pending", "declined"):
-        agents = all_("SELECT id, number, name, summary, status, write_at FROM agents WHERE group_id = ? ORDER BY number",
-                      group["id"])
+        agents = []
+        for a in all_("SELECT id, number, name, summary, status, write_at, persona, edited_at, persona_pending, "
+                      "alignment_version FROM agents WHERE group_id = ? ORDER BY number", group["id"]):
+            persona = unjs(a.pop("persona"))
+            a["traits"] = {k: persona.get(k) for k in G.TRAITS}
+            a["edited"] = bool(a.pop("edited_at"))
+            a["rewriting"] = bool(a.pop("persona_pending"))
+            a["editable"] = a["status"] in ("waiting", "scheduled") and not a["rewriting"]
+            # Changed by the player and written from an older alignment: it can be updated on request
+            a["behind_alignment"] = a["edited"] and a.pop("alignment_version") < group["alignment_version"]
+            a.pop("alignment_version", None)
+            agents.append(a)
         subs = G.own_submissions(group["id"])
+        rich = G.latest_details(g["id"])
+        for x in subs:
+            x["evidence_rich"] = rich.get(x["id"])  # None: not in the latest analysis
         set_aside = s["filters"]["screen"]["action"] == "exclude"
         out["agents"] = agents
         out["submissions"] = [{**x, "screen": "set aside" if x["screen"] == "set aside" and set_aside else
@@ -123,7 +141,7 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
         agents = {r["status"]: r["n"] for r in all_("SELECT status, COUNT(*) AS n FROM agents WHERE group_id = ? GROUP BY status", t["id"])}
         subs = one("SELECT COUNT(*) AS n, SUM(flagged = 1) AS flagged, SUM(screened_at IS NULL) AS pending "
                    "FROM submissions WHERE group_id = ?", t["id"])
-        groups.append({**{k: t[k] for k in ("id", "number", "key", "name", "type", "stance", "description", "bot",
+        groups.append({**{k: t[k] for k in ("id", "number", "key", "name", "type", "stance", "description", "bot", "house",
                                            "approval", "requested_at", "alignment", "goal",
                                            "goal_themes", "claimed_at", "confirmed_at", "goal_locked_at",
                                            "agents_started_at")},
@@ -137,7 +155,9 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
         active["log"] = unjs(active["log"], [])
     return {
         "game": {**{k: g[k] for k in ("id", "title", "question", "status", "join_code", "created_at", "skip_next", "error")},
-                 "clock": G.clock(g), "next_run_at": next_run_at(g), "settings": g["settings"]},
+                 "clock": G.clock(g), "next_run_at": next_run_at(g), "settings": g["settings"],
+                 "scenario": G.scenario_public(g)},
+        "timeline_window_days": g["settings"]["timeline"]["window_days"],
         "groups": groups,
         "events": all_("SELECT day, at, title, text FROM events WHERE game_id = ? ORDER BY day", game_id),
         "runs": runs,
@@ -206,12 +226,16 @@ def results_view(game_id: int) -> dict:
             if x["screen"] == "set aside" and not exclude:
                 x["screen"] = "flagged"
         out_groups.append({
-            **{k: t[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment", "goal", "goal_themes", "bot")},
+            **{k: t[k] for k in ("id", "key", "name", "type", "stance", "description", "alignment", "goal", "goal_themes", "bot",
+                                 "house")},
+            "alignment_history": all_("SELECT version, text, at FROM alignment_log WHERE group_id = ? ORDER BY version", t["id"]),
             "metrics": final_metrics.get(t["id"]),
             "series": series[t["id"]],
             "goal_matches": [{k: a[k] for k in ("theme", "level", "reason")} for a in final_assess if a["group_id"] == t["id"]],
             "evidence": G.evidence_of(t["id"]),
-            "agents": all_("SELECT number, name, summary, status, persona FROM agents WHERE group_id = ? ORDER BY number", t["id"]),
+            "agents": all_("SELECT a.number, a.name, a.summary, a.status, a.persona, a.edited_at IS NOT NULL AS edited, "
+                           "(SELECT COUNT(*) FROM agent_edits e WHERE e.agent_id = a.id) AS rewrites "
+                           "FROM agents a WHERE a.group_id = ? ORDER BY a.number", t["id"]),
             "submissions": subs,
         })
     for t in out_groups:
@@ -232,9 +256,13 @@ EXPORT_TABLES = {
     "groups": "SELECT * FROM groups WHERE game_id = ?",
     "agents": "SELECT a.* FROM agents a JOIN groups t ON t.id = a.group_id WHERE t.game_id = ?",
     "evidence": "SELECT e.* FROM evidence e JOIN groups t ON t.id = e.group_id WHERE t.game_id = ?",
+    "alignment_log": "SELECT l.* FROM alignment_log l JOIN groups t ON t.id = l.group_id WHERE t.game_id = ?",
+    "agent_edits": "SELECT e.* FROM agent_edits e JOIN agents a ON a.id = e.agent_id JOIN groups t ON t.id = a.group_id "
+                   "WHERE t.game_id = ?",
     "evidence_log": "SELECT l.* FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id JOIN groups t ON t.id = e.group_id WHERE t.game_id = ?",
     "events": "SELECT * FROM events WHERE game_id = ?",
-    "submissions": "SELECT id, game_id, group_id, agent_id, text, received_at, words, evidence_used, invented, screened_at, "
+    "submissions": "SELECT id, game_id, group_id, agent_id, text, received_at, words, evidence_used, invented, source_found, "
+                   "screened_at, "
                    "screen_model, flagged, screen_reason FROM submissions WHERE game_id = ?",
     "runs": "SELECT * FROM runs WHERE game_id = ?",
     "filter_results": "SELECT f.* FROM filter_results f JOIN runs r ON r.id = f.run_id WHERE r.game_id = ?",
