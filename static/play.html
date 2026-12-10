@@ -129,6 +129,7 @@
 <script>
 let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
 let openResponses = new Set();
+let viewedAgent = null;  // the agent "view" in a timeline popup scrolled to: its name is bold until the next click
 let themesSeen = null, themesOn = false;  // themesOn: the themes are showing in the consultation section  // the latest analysis the player has had on screen (kept in localStorage per group)  // agents whose response is open under their row
 let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
@@ -222,11 +223,27 @@ function markCurrentSection(top) {
 }
 
 // Smooth scroll so the section's heading lands just under the bar and the strip
-function scrollToSection(id) {
-  const el = $(`#${id} :is(h2, h3)`) || $("#" + id), strip = $("#s-timeline");
+function scrollToSection(id, el = $(`#${id} :is(h2, h3)`) || $("#" + id)) {
+  const strip = $("#s-timeline");
   const fixed = strip.classList.contains("hidden") ? 40 : parseFloat(getComputedStyle(strip).top) + strip.offsetHeight;
   scrollTo({ top: el.getBoundingClientRect().top + scrollY - fixed - 8, behavior: "smooth" });
 }
+
+// "view" in an agent's timeline popup: close the popup, scroll to its row in Your agents and make its name bold;
+// any other click puts it back
+document.addEventListener("click", ev => {
+  const link = ev.target.closest("a[data-goto-agent]");
+  if (!link) {
+    if (viewedAgent != null) { viewedAgent = null; renderAgents(); }
+    return;
+  }
+  ev.preventDefault();
+  selected = null;
+  viewedAgent = +link.dataset.gotoAgent;
+  renderTimeline();
+  renderAgents();
+  scrollToSection(null, $(`#agent-${viewedAgent}`));
+});
 
 $("#toc").addEventListener("click", ev => {
   if (ev.target.closest("a[data-toc-top]")) { ev.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -336,7 +353,8 @@ function renderSelection() {
     if (e) html = `<strong>Day ${dayNumber(e.day, d.game.clock.days)}: ${esc(e.title)}</strong><br>${esc(e.text)}`;
   } else if (selected) {
     const a = d.agents.find(a => "a" + a.id === selected);
-    if (a) html = `<strong>${a.number}. ${esc(a.name)}</strong><br>${esc(a.summary)}<br><span class="muted">${esc(Object.values(a.traits).join(", "))}; ${esc(a.rewriting ? "being rewritten" : writesText(a))}</span>`;
+    if (a) html = `<strong>${a.number}. ${esc(a.name)}</strong><br>${esc(a.summary)}<br><span class="muted">${esc(Object.values(a.traits).join(", "))}; ${esc(a.rewriting ? "being rewritten" : writesText(a))}</span>
+      <br><a href="#" class="show-response" data-goto-agent="${a.id}">view</a>`;
   }
   if (!html) selected = null;
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -522,10 +540,10 @@ function renderAgents() {
   const d = data, subs = Object.fromEntries(d.submissions.map(s => [s.agent_id, s]));
   if (!d.stale_agents) {
     setHtml("#agents", agentsByNextToWrite(d.agents).map(a => `<tr id="agent-${a.id}" class="${subs[a.id] && openResponses.has(a.id) ? "has-response" : ""}"><td class="num">${a.number}</td>
-        <td>${esc(a.name)}${a.edited ? ' <span class="pill">changed</span>' : ""}${a.rewriting ? ' <span class="pill">rewriting…</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span>
+        <td>${a.id === viewedAgent ? `<b>${esc(a.name)}</b>` : esc(a.name)}${a.edited ? ' <span class="pill">changed</span>' : ""}${a.rewriting ? ' <span class="pill">rewriting…</span>' : ""}<br><span class="muted small">${esc(a.summary)}</span>
         ${a.behind_alignment && a.editable ? `<br><button type="button" class="secondary" data-realign="${a.id}">Update for new alignment</button>` : ""}</td>
         ${["register", "length", "tone", "evidence_habit"].map(k => traitCell(a, k)).join("")}
-        <td class="small">${a.status === "submitted" ? '<span aria-label="submitted" title="submitted">✅</span>' : esc(a.rewriting ? "after rewriting" : writesText(a))}
+        <td class="small">${a.status === "submitted" ? '<span aria-label="submitted" title="submitted">☑️</span>' : esc(a.rewriting ? "after rewriting" : writesText(a))}
           ${subs[a.id] ? `<br><a href="#" class="show-response" data-response="${a.id}" aria-expanded="${openResponses.has(a.id)}">${openResponses.has(a.id) ? "hide" : "show"}</a>` : ""}</td></tr>
         ${subs[a.id] && openResponses.has(a.id) ? `<tr class="response-row" id="response-${a.id}"><td></td><td colspan="6">${responseHtml(subs[a.id])}</td></tr>` : ""}`).join(""));
   }

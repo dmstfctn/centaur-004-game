@@ -162,7 +162,7 @@ main section :is(h2, h3) + p { margin-top: 0; }
 
 /* The play page: section headings the size of h3 */
 body.play main h2 { font-size: 1.17em; }
-a.show-response { color: #00e; white-space: nowrap; }
+a.show-response { color: var(--fg); text-decoration: underline; white-space: nowrap; }
 .has-response > td { border-bottom: 0; }  /* the agent's row and its open response read as one */
 .response-row > td { border-bottom: var(--line); padding-top: 0; }
 .response-row .card { contain: inline-size; }  /* an open response doesn't widen the table's columns */
