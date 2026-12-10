@@ -18,7 +18,6 @@
       <span><span class="tl-key submitted"></span> agent (successful)</span>
       <span><span class="tl-key aside"></span> agent (spam filtered)</span>
       <span><span class="tl-key-event"></span> event/news</span>
-      <span><span class="tl-key-run"></span> analysis</span>
     </span>
     <button type="button" class="tl-notice hidden" id="tl-notice"></button>
     <button type="button" class="secondary hidden" id="tl-follow">Current time</button>
@@ -33,13 +32,36 @@
   <p class="msg bad" id="error"></p>
 
 
-  <!-- Setup: alignment -->
-  <section id="s-alignment" class="hidden">
+  <!-- Setup: the group, while its goal and alignment are set -->
+  <section id="s-group" class="hidden">
     <div class="card">
       <h2 style="margin-top:0">Your group</h2>
       <p id="group-description"></p>
       <p>Your group starts out <strong id="group-stance"></strong> the proposal in the question. You can't change that directly, but your alignment shapes how it comes through, and can even shift it.</p>
     </div>
+  </section>
+
+  <!-- Setup, first: the goal (or as play starts, if setup ended before it was saved) -->
+  <section id="s-goal" class="hidden">
+    <h2>Set your goal</h2>
+    <p>The impact you want to have on the consultation's results. <strong>Once saved it can't be changed.</strong></p>
+    <form onsubmit="return false">
+      <div id="suggestions"></div>
+      <label class="choice">
+        <input type="radio" name="suggestion" value="custom" id="goal-custom">
+        <span><strong>Custom goal</strong><textarea id="goal-text" aria-label="Custom goal" style="min-height:90px;margin-top:6px"></textarea></span>
+      </label>
+      <div class="row" style="margin-top:10px"><button type="button" id="lock-goal">Save goal</button><span class="msg" id="goal-msg"></span></div>
+    </form>
+  </section>
+
+  <!-- The goal, once saved: in setup and through play -->
+    <section id="s-goal-locked" class="hidden">
+      <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
+    </section>
+
+  <!-- Setup, once the goal is saved: alignment -->
+  <section id="s-alignment" class="hidden">
     <h2>Align your group</h2>
     <p>Add colour and detail to your group. Your members (the agents) are created from it, and it shapes how they write.</p>
     <ul id="questions"></ul>
@@ -60,22 +82,6 @@
     <div class="card"><p id="ready-text"></p></div>
   </section>
 
-    <!-- Play: goal -->
-    <section id="s-goal" class="hidden">
-      <h2>Choose your goal</h2>
-      <p>The consultation is open and the clock is running. Your goal is the point of view you want the analysis to find among the themes. Pick a suggestion, edit it, or write your own. <strong>Once locked, it can't change.</strong></p>
-      <div id="suggestions"></div>
-      <form class="card" onsubmit="return false">
-        <label for="goal-text">Your goal</label>
-        <textarea id="goal-text" style="min-height:90px"></textarea>
-        <div class="row" style="margin-top:10px"><button type="button" id="lock-goal">Lock this goal</button><span class="msg" id="goal-msg"></span></div>
-      </form>
-    </section>
-
-    <!-- Play: goal locked -->
-    <section id="s-goal-locked" class="hidden">
-      <div class="card"><h2 style="margin-top:0">Goal</h2><p id="goal-locked" style="margin-bottom:0"></p></div>
-    </section>
 
     <!-- Play: the alignment, which can still change -->
     <section id="s-align-play" class="hidden">
@@ -86,10 +92,10 @@
       </form>
     </section>
 
-    <!-- Briefing and play: the evidence the agents draw on -->
+    <!-- Play: the evidence the agents draw on, arriving with the news -->
     <section id="s-evidence" class="hidden">
       <h2>Evidence</h2>
-      <p class="muted small">Your agents draw on the evidence that's switched on at the moment each one starts writing. Each agent writes once, so a change only reaches the agents still to write. Nothing is switched on at first. A rumour is a lead, not a source: agents who take it up go looking for sources of their own that bear it out.</p>
+      <p class="muted small">Agents draw on the evidence you activate for their writing.</p>
       <div id="evidence"></div>
       <details class="card" id="add-evidence">
         <summary>Add your own evidence</summary>
@@ -110,7 +116,6 @@
   <section id="s-roster" class="roster hidden">
     <h2>Your agents</h2>
     <p class="response-counts" id="response-counts"></p>
-    <p class="muted small">Change an agent's traits and the rest of who they are is rewritten to fit; they write as soon as that's done. You can change any agent until it starts writing. Agents you've changed keep their persona when you change the alignment; each one then offers an update.</p>
     <table><thead><tr><th class="num">#</th><th>Member</th><th>Register</th><th>Length</th><th>Tone</th><th>Cites evidence?</th><th>Submission</th></tr></thead><tbody id="agents"></tbody></table>
     <p class="msg" id="agents-msg"></p>
   </section>
@@ -155,13 +160,14 @@ function render() {
   if (g.status === "results") { $("#results-link").href = `/results/${g.id}`; show("#results-link", true); }
 
   if (phase !== shownPhase) enterPhase(phase);
+  show("#s-group", g.status === "setup" && (phase === "goal" || phase === "alignment"));
   show("#s-alignment", phase === "alignment");
   show("#s-ready", phase === "ready");
   show("#s-goal", phase === "goal");
   show("#s-goal-locked", !!d.goal);
   show("#s-evidence", phase === "writing");
   show("#s-example", phase === "writing");
-  const playing = ["goal", "writing"].includes(phase);
+  const playing = phase === "writing" || (phase === "goal" && g.status === "play");
   themesOn = g.status !== "setup" && g.status !== "preparing" && phase !== "goal";
   show("#s-timeline", !!d.agents);
   show("#s-roster", !!d.agents);
@@ -170,12 +176,12 @@ function render() {
 
   if (phase === "ready") {
     $("#ready-text").textContent = g.status === "setup" ? "Confirmed. Setup ends when every player has confirmed or the time runs out. You can change your alignment again once play starts."
-      : "Setup is over. Your group's members are being created and your goals suggested: play starts in a moment.";
+      : "Setup is over. Your group's members are being created and its evidence written: play starts in a moment.";
   }
   if (d.goal) {
     $("#goal-locked").textContent = d.goal.text;
   }
-  if (d.evidence) renderEvidence();
+  if (d.evidence && phase === "writing") renderEvidence();  // evidence and the example are for play
   if (themesOn) renderAnalysis(); else consultAside("");
   if (d.agents) { renderTimeline(); renderAgents(); }
   if (playing) renderAlignment();
@@ -286,21 +292,16 @@ function renderTimeline() {
     laneEnds[lane] = p.x;
     p.lane = lane;
   }
-  const top = 25, lanesEnd = top + Math.max(laneEnds.length, 2) * 12, height = lanesEnd + 16;  // day labels, events, lanes of agents, analyses
+  const top = 25, height = top + Math.max(laneEnds.length, 2) * 12 + 4;  // day labels, events, lanes of agents
   const days = Array.from({ length: Math.ceil(c.days) }, (_, i) => `<div class="tl-day" style="left:${x(i)}px">${i + 1}</div>`).join("");  // each label at the start of its day
   const events = d.events.map((e, i) => `<button type="button" class="tl-event ${selected === "e" + i ? "selected" : ""}" data-sel="e${i}"
       style="left:${x(e.day)}px" aria-label="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}" title="Day ${dayNumber(e.day, c.days)}: ${esc(e.title)}"></button>`).join("");
   const agents = placed.map(p => `<button type="button" class="tl-agent ${agentState(p.a)} ${selected === "a" + p.a.id ? "selected" : ""}"
       data-sel="a${p.a.id}" style="left:${p.x}px;top:${top + p.lane * 12}px" aria-label="${esc(p.a.name)}: ${esc(writesText(p.a))}"
       title="${esc(p.a.name)}: ${esc(writesText(p.a))}"></button>`).join("");
-  const times = analysisTimes(), finished = d.analysis.run?.finished_at;
-  const latest = finished ? times.findLastIndex(t => t <= finished + 1) : -1;
-  const runs = times.map((t, i) => `<button type="button" class="tl-run ${t <= now() ? "done" : "upcoming"} ${i === latest ? "latest" : ""} ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
-      style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
   const nowX = x(gameDay(c));
-  const empty = "";
-  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}${runs}
-      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
+  setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}
+      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>`);
   renderSelection();
   if (follow) scrollToNow();
 }
@@ -323,28 +324,11 @@ function moveNow() {  // every second: the now line, and the view with it
   placePopup();
 }
 
-// When the analysis runs: every interval from the start of play, and a final one when play ends
-function analysisTimes() {
-  const c = data.game.clock, step = data.game.run_interval_minutes * 60, out = [];
-  for (let t = c.play_started_at + step; t < c.play_ends_at - 1; t += step) out.push(t);
-  return [...out, c.play_ends_at];
-}
-
-function runText(i) {
-  const times = analysisTimes(), t = times[i], c = data.game.clock;
-  const when = `${clock(t)}, day ${dayNumber(dayOf(t), c.days)}`;
-  if (i === times.length - 1) return `Final analysis, when play ends (${when})`;
-  return t <= now() ? `Analysis at ${when}` : `Analysis due at ${when}`;
-}
-
 // The selected mark's detail, in a small popup at the mark; clicking elsewhere or Escape closes it
 function renderSelection() {
   const d = data, el = $("#tl-pop");
   let html = "";
-  if (selected?.[0] === "r") {
-    const t = analysisTimes()[+selected.slice(1)];
-    if (t) html = `<strong>${esc(runText(+selected.slice(1)))}</strong><br>${t <= now() ? '<a href="#" data-goto-themes>See the themes</a>' : "The themes update after it runs."}`;
-  } else if (selected?.[0] === "e") {
+  if (selected?.[0] === "e") {
     const e = d.events[+selected.slice(1)];
     if (e) html = `<strong>Day ${dayNumber(e.day, d.game.clock.days)}: ${esc(e.title)}</strong><br>${esc(e.text)}`;
   } else if (selected) {
@@ -402,16 +386,18 @@ $("#save-align-play").addEventListener("click", () => act(async () => {
 function enterPhase(phase) {
   shownPhase = phase;
   const d = data, s = d.game.scenario;
-  if (phase === "alignment") {
+  if (phase === "goal" || phase === "alignment") {
     $("#group-description").textContent = d.group.description;
     $("#group-stance").textContent = d.group.stance === "for" ? "in favour of" : "against";
+  }
+  if (phase === "alignment") {
     setHtml("#questions", d.alignment_questions.map(q => `<li>${esc(q)}</li>`).join(""));
     $("#alignment").value = d.group.alignment || "";
   }
   if (phase === "goal") {
     setHtml("#suggestions", d.suggestions.map((x, i) => `<label class="choice">
         <input type="radio" name="suggestion" value="${i}"><span>${esc(x.goal)}</span>
-        <span class="themes muted small">Themes it aims for: ${x.themes.map(esc).join("; ")}</span></label>`).join(""));
+        ${x.themes.length ? `<span class="themes muted small">Themes it aims for: ${x.themes.map(esc).join("; ")}</span>` : ""}</label>`).join(""));
   }
 }
 
@@ -487,11 +473,14 @@ function renderEvidence() {
     $("#example").textContent = "";
     return;
   }
-  if (!d.stale_evidence) {
-    setHtml("#evidence", d.evidence.map(e => `<label class="evidence ${e.active ? "" : "off"}" id="ev-${e.id}">
+  if (!d.stale_evidence) {  // newest first: it arrives with the news
+    const toCome = d.evidence.length && d.evidence_to_come ? `<p class="muted small">More arrives with the news.</p>` : "";
+    setHtml("#evidence", (d.evidence.length ? "" : `<p class="muted">None yet: evidence arrives with the news.</p>`) + toCome
+      + d.evidence.slice().reverse().map(e => `<label class="evidence ${e.active ? "" : "off"}" id="ev-${e.id}">
         <input type="checkbox" data-ev="${e.id}" ${e.active ? "checked" : ""}>
         <span><strong>${esc(e.title)}</strong> <span class="pill">${esc(e.type)}</span>${e.source === "player" ? ' <span class="pill">yours</span>' : ""}</span>
-        <span class="content">${esc(e.content)}</span></label>`).join(""));
+        <span class="content">${esc(e.content)}</span>
+        ${e.event ? `<span class="muted small">With the news: ${esc(e.event)}, ${clock(e.arrived_at)}</span>` : ""}</label>`).join(""));
   }
   const key = d.example_key;
   if (d.example && key === exampleKey) return;
@@ -580,18 +569,16 @@ $("#confirm-alignment").addEventListener("click", () => {
   act(() => api("/api/alignment", { method: "POST", body: { text: $("#alignment").value, confirm: true } }), "#alignment-msg");
 });
 
-$("#suggestions").addEventListener("change", ev => {
-  const i = +ev.target.value;
-  $("#goal-text").value = data.suggestions[i].goal;
-});
+// Writing in the custom goal picks it
+$("#goal-text").addEventListener("input", () => { $("#goal-custom").checked = true; });
 
 $("#lock-goal").addEventListener("click", () => {
-  const goal = $("#goal-text").value.trim();
-  if (!goal) { $("#goal-msg").className = "msg bad"; $("#goal-msg").textContent = "Choose or write a goal"; return; }
-  if (!confirm("Lock this goal? It can't change after this.")) return;
-  const picked = document.querySelector("#suggestions input:checked");
-  const choice = picked && data.suggestions[+picked.value].goal.trim() === goal ? +picked.value : null;
-  act(() => api("/api/goal", { method: "POST", body: { goal, choice } }), "#goal-msg");
+  const picked = document.querySelector('#s-goal input[name="suggestion"]:checked');
+  const custom = !picked || picked.value === "custom";
+  const goal = custom ? $("#goal-text").value.trim() : data.suggestions[+picked.value].goal;
+  if (!goal) { $("#goal-msg").className = "msg bad"; $("#goal-msg").textContent = custom ? "Write your goal, or pick one above" : ""; return; }
+  if (!confirm("Save this goal? It can't be changed after this.")) return;
+  act(() => api("/api/goal", { method: "POST", body: { goal, choice: custom ? null : +picked.value } }), "#goal-msg");
 });
 
 $("#evidence").addEventListener("change", ev => {

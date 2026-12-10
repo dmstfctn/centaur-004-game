@@ -42,6 +42,9 @@ def check_scenario(cfg: Config, s: dict) -> None:
                 raise ValueError(f"Every group needs a {k}")
         if t["stance"] not in STANCES:
             raise ValueError(f"Group {t['name']}: stance must be one of {', '.join(STANCES)}")
+        for goal in t.get("goals", []):
+            if not isinstance(goal, dict) or not goal.get("goal"):
+                raise ValueError(f"Group {t['name']}: each of its goals needs a goal (and can list themes)")
         if t["key"] in keys:
             raise ValueError(f"Two groups have the key {t['key']}")
         keys.add(t["key"])

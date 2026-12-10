@@ -62,14 +62,9 @@ medium_words = [80, 180]
 long_words = [180, 350]
 
 [game.goals]
-suggested = 3
+# Goals the model writes for a bot's own group (the scenario's groups have theirs in the scenario file)
+suggested = 2
 
-[game.evidence]
-# One piece of each type, in this order (types repeat if there are more pieces than types). Every generated piece
-# starts switched off; a piece the player adds starts on. A rumour is a lead: agents who take it up find sources of
-# their own that bear it out.
-pieces = 3
-types = ["academic study", "newspaper article", "rumour"]
 
 [game.runs]
 interval_minutes = 5.0

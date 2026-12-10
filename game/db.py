@@ -266,6 +266,7 @@ ADDED_COLUMNS = [
     ("agents", "edited_at", "REAL"),
     ("agents", "persona_pending", "INTEGER NOT NULL DEFAULT 0"),
     ("submissions", "source_found", "TEXT NOT NULL DEFAULT ''"),
+    ("evidence", "event_id", "INTEGER"),  # the world event that brings it: shown once the event has happened
 ]
 
 

@@ -212,7 +212,7 @@ async def goal(request: Request, group: dict = Depends(the_group)):
     data = await body(request)
     choice = data.get("choice")
     if choice is not None and not isinstance(choice, int):
-        raise GameError(422, "choice must be the number of a suggestion (0, 1, 2) or left out")
+        raise GameError(422, "choice must be the number of a suggestion (0 or 1) or left out")
     G.lock_goal(group, text_field(data, "goal"), choice)
     return {"ok": True}
 

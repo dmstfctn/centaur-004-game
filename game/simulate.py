@@ -1,7 +1,7 @@
 """A simulated game through the HTTP API, for testing, timing and cost. The GM creates a game; simulated players pick
 all but the last of the scenario's groups through the join link, as a person's browser would (the house controller
-plays the last), and an external bot asks to join with a group of its own, which the GM approves. Each aligns, locks a
-goal and switches evidence on (agents write from the start of play); along the way they change an agent's traits, change the alignment
+plays the last), and an external bot asks to join with a group of its own, which the GM approves. Each saves a goal and aligns in
+setup; in play (agents write from the start) each switches evidence on as it arrives with the news; along the way they change an agent's traits, change the alignment
 after the first run, and bring a changed agent up to date.
 
     uv run python -m game.simulate [--url http://127.0.0.1:8000] [--setup 1] [--play 6] [--agents 8] [--interval 2] [--full]
@@ -88,14 +88,16 @@ class Bot:
         if s["phase"] == "declined":
             raise RuntimeError(f"{name} was declined")
         alignment = ALIGNMENTS[{0: 0, 1: 1}.get(self.plan, 3)]  # the last is the bot's union
-        self.call("POST", "/api/alignment", json={"text": alignment, "confirm": True})
-        s = self.wait(lambda s: s["phase"] == "goal", "goal phase")
+        # Setup: the goal first (a bot's own group waits for the goals written for it), then the alignment
+        s = self.wait(lambda s: s["phase"] == "goal" and (s["suggestions"] or self.plan == 1), "goal phase")
         say(f"{name}: suggestions: " + " | ".join(x["goal"][:70] for x in s["suggestions"]))
         if self.plan == 1:  # its own goal
             self.call("POST", "/api/goal", json={"goal": OWN_GOAL})
         else:
-            i = {0: 0, 2: 1}.get(self.plan, 2)
+            i = {0: 0, 2: 1}.get(self.plan, 1)
             self.call("POST", "/api/goal", json={"goal": s["suggestions"][i]["goal"], "choice": i})
+        self.call("POST", "/api/alignment", json={"text": alignment, "confirm": True})
+        s = self.wait(lambda s: s["game"]["status"] != "setup" and s["phase"] == "writing", "play")
         if self.plan == 2:  # change three agents' traits; each is rewritten to fit
             before = s["agents"][:3]
             for a in before:
@@ -103,13 +105,15 @@ class Bot:
             s = self.wait(lambda s: not any(a["rewriting"] for a in s["agents"]), "agent rewrites")
             for a, b in zip(before, s["agents"]):
                 say(f"{name}: agent {a['number']} was {a['name']} ({a['summary']}), now {b['name']} ({b['summary']}; {b['traits']})")
+        if s["evidence"]:
+            raise RuntimeError("no evidence should have arrived before the first news")
         t0 = time.time()
-        s = self.wait(lambda s: s.get("evidence_ready"), "evidence")
-        say(f"{name}: goal locked; evidence ready after {time.time() - t0:.0f}s: "
+        s = self.wait(lambda s: s["evidence"] or s["game"]["status"] != "play", "the first evidence")
+        say(f"{name}: first evidence after {time.time() - t0:.0f}s, {s['evidence_to_come']} to come: "
             + "; ".join(f"{e['type']}{' (on)' if e['active'] else ''}: {e['title'][:40]}" for e in s["evidence"]))
         if any(e["active"] for e in s["evidence"]):
-            raise RuntimeError("generated evidence should start switched off")
-        on = {0: s["evidence"][:-1], 1: [e for e in s["evidence"] if e["type"] == "rumour"]}.get(self.plan, s["evidence"])
+            raise RuntimeError("evidence should arrive switched off")
+        on = s["evidence"] if self.plan != 1 else s["evidence"][:1]
         for e in on:
             self.call("PATCH", f"/api/evidence/{e['id']}", json={"active": True})
         if self.plan == 0:  # look at the example
@@ -125,6 +129,11 @@ class Bot:
                 return
             self.call("POST", "/api/alignment", json={"text": alignment + " " + LATER[self.plan]})
             say(f"{name}: changed the alignment after run 1")
+            s = self.state()
+            new = [e for e in s["evidence"] if not e["active"]]
+            for e in new:  # and switch on what's arrived since
+                self.call("PATCH", f"/api/evidence/{e['id']}", json={"active": True})
+            say(f"{name}: {len(s['evidence'])} pieces of evidence in, {len(new)} newly switched on")
             if self.plan == 2:  # keep two pieces of evidence, and bring the changed agent up to date
                 for e in s["evidence"][2:]:
                     self.call("DELETE", f"/api/evidence/{e['id']}")

@@ -23,14 +23,14 @@ Timings are configurable. The defaults are 15 minutes for setup and onboarding, 
 2. The setup timer starts.
 3. The facilitator sends the join link to players.
 4. Players join and see the scenario introduction, the question and the groups they can choose from. When a player picks a group, it becomes unavailable to other players.
-5. After picking a group, the player sees:
-   - the overall aim of the consultation, the specific question they will be responding to and whether their group is generally in favour of or against the position in the question
-   - an alignment text box, with guiding questions, to add colour and detail to the group's profile (§8.2)
+5. After picking a group, the player sees the overall aim of the consultation, the specific question they will be responding to and whether their group is generally in favour of or against the position in the question. Then:
+   - **Set your goal:** two goals written for the group in the scenario, and a custom goal they can write (§8.3). Once saved it can't be changed.
+   - **Align your group:** an alignment text box, with guiding questions, to add colour and detail to the group's profile (§8.2)
 6. The player confirms when done.
 
 Setup ends when all players have confirmed or the timer runs out. The facilitator can also end setup early. A player who hasn't confirmed by then plays with whatever alignment text they have written so far, and can keep editing it during play (§8.2). A scenario group no player has claimed is played by the auto bot (§5.2).
 
-When setup ends, the system generates each group's agent personas (§5.1) and three suggested goals (§8.3).
+When setup ends, the system generates each group's agent personas (§5.1) and the evidence each world event will bring the group (§8.4). A player who hasn't saved a goal by then is asked for it first thing in play; their agents write from the alignment alone until they do.
 
 ### Play (30 minutes, configurable)
 
@@ -38,11 +38,10 @@ The consultation opens and the play clock starts, and every group's agents start
 
 A timeline runs alongside play. The consultation's length in days is mapped onto play time; for example, a 30-day consultation in a 30-minute game makes 1 real minute equal 1 game day. The timeline holds events in the world related to the consultation, which agents learn about, and controls how fast each group's members respond: slowly at first, rising over the game, with random spikes per group (§8.5).
 
-1. **Goal.** The player sees 3 suggested goals, each naming the themes it tries to surface. They pick one, edit one, or write their own. The goal locks when the player confirms it. The goal they choose self-selects one of their success states for the end of the game.
-2. **Briefing.** The system generates 3 pieces of evidence for the group, one academic study, one newspaper article and one rumour (§8.4), all switched off. An example submission is written with the group, alignment, goal and the active evidence (at first, none). The player turns evidence on and sees how the example changes. They can add their own evidence as free text. Agents that write before the goal is locked write from the alignment alone.
-3. **Play.** The player watches:
+1. **Evidence.** There's none at first. Each world event brings the group a piece of evidence, from a source and with a take that fit the group's point of view (§8.4), switched off. Agents draw on the evidence the player activates. An example submission is written with the group, alignment, goal and the active evidence (at first, none), and rewritten as it changes. The player can also add their own evidence as free text.
+2. **Play.** The player watches:
    - the themes found by the analysis, with labels, descriptions and every theme's share of responses, beside the consultation at the top of the page; the analysis runs every 5 minutes (configurable)
-   - the agent timeline (§8.5): their agents, the news and the analysis runs on a horizontal timeline of game days against the current time
+   - the agent timeline (§8.5): their agents and the news on a horizontal timeline of game days against the current time
    - their agents (§5.1): activity (waiting, writing, submitted) and the submissions they write, each marked evidence-rich if the latest analysis found it so (§10.1)
    - how many of their submissions the screening filter set aside ("screened out"), as they arrive
 
@@ -157,8 +156,8 @@ The player sees their agents as a table: each agent's name, its one-sentence des
 A scenario group no player claims by the end of setup is played by the auto bot, an LLM that stands in for the player. It does only what a player does, once:
 
 - at the end of setup, it writes the group's alignment text from the group's description
-- when play starts, it picks one of the suggested goals at random and locks it
-- when the evidence arrives, it switches pieces on at random
+- at the end of setup, it picks one of the group's goals at random and saves it
+- as each piece of evidence arrives, it switches it on, or not, at random (about half)
 
 It doesn't read the themes or change anything afterwards. The rest of the game treats the group like any other. The results record which groups the auto bot played.
 
@@ -184,11 +183,10 @@ Agents know the goal, so they pursue it whatever evidence they have. The player'
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Intro | Part of setup | Scenario introduction and question | Reads | Loads the scenario the facilitator chose | Player moves on |
 | 1 | Pick group | Part of setup | Groups | Picks a group | Marks the group unavailable to other players | Player picks a group |
-| 2 | Alignment | Part of setup | Stance (for or against) and the consultation's overall aim | Writes alignment text, guided by questions | Stores the text | Player confirms; setup ends when all have confirmed, the timer runs out or the facilitator ends it |
-| — | End of setup | Automatic | | | Generates personas and 3 suggested goals per group; the auto bot takes unclaimed groups | Generation done |
-| 3 | Goal | Start of play | 3 suggested goals and the themes each tries to surface | Picks one, edits one, or writes their own | Gives every agent its writing time; locks the goal | Player confirms the goal |
-| 4 | Briefing | Part of play | Example submission; 3 evidence pieces, all off | Turns evidence on and off; adds their own | Generates evidence; rewrites the example submission | (agents are already writing) |
-| 5 | Play | Rest of the 30 minutes | Agent timeline with events and analysis runs; agents table; themes with shares beside the consultation; submissions with evidence-rich labels; own screening results | Changes evidence; edits alignment; changes upcoming agents' traits | Agents write on the group's timeline; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
+| 2 | Goal | Part of setup | Stance (for or against), the consultation's overall aim, two goals from the scenario | Picks one or writes a custom goal | Saves the goal | Player saves the goal |
+| 3 | Alignment | Part of setup | The saved goal | Writes alignment text, guided by questions | Stores the text | Player confirms; setup ends when all have confirmed, the timer runs out or the facilitator ends it |
+| — | End of setup | Automatic | | | Generates personas and each group's evidence to come; the auto bot takes unclaimed groups | Generation done |
+| 4 | Play | The 30 minutes | Agent timeline with events; agents table; evidence as it arrives with the news, all off; example submission; agents table; themes with shares beside the consultation; submissions with evidence-rich labels; own screening results | Turns evidence on and off, adds their own; edits alignment; changes upcoming agents' traits | Gives every agent its writing time; agents write on the group's timeline; shows each group its evidence as each event happens; rewrites upcoming personas when the alignment changes; screens each response on arrival; analysis runs every 5 minutes | Play time ends |
 | 6 | Final analysis | Automatic | All their submissions and basic stats | | Stops agents; runs the final analysis | Final run completes |
 | 7 | Results | | Everything in §11's results screen | | Shows results to everyone | Facilitator starts a new game |
 
@@ -215,21 +213,21 @@ The player writes the alignment during setup and can keep editing it through pla
 
 ### 8.3 Goals
 
-- When setup ends, an LLM generates 3 suggested goals for each group (configurable) from the scenario, the group and the alignment text. The 3 should be about equally ambitious and achievable, and each names the themes it tries to surface.
+- Each of the scenario's groups has two goals written for it in the scenario file, about equally ambitious and achievable, each naming the themes it tries to surface. A bot's own group gets two written by an LLM when it's approved (configurable).
 - Every goal must be something a judge can check against a list of themes: it describes a point of view that should appear in the themes, not a vote count or a process.
-- The player picks one, edits one, or writes their own. There's no approval step.
-- The goal locks when the player confirms it and can't be changed after that.
+- The goal comes first in setup, before the alignment. The player picks one or writes a custom goal. There's no approval step.
+- Once saved, the goal can't be changed.
 - Goals are secret from other players until the results.
 
 ### 8.4 Evidence
 
-- When the goal locks, an LLM generates 3 pieces of evidence for the group from the scenario, the group, the alignment text and the goal: one academic study, one newspaper article and one rumour (the types are configurable). To save waiting, evidence for each of the 3 suggested goals is generated in the background while the player chooses; an edited or new goal is generated fresh.
+- There's no evidence at the start of play. Each world event (§8.5) brings each group one piece: the event as the group would come across it, from a source it would read or trust (an outlet, a forum, a trade report, a post, sometimes a rumour), with that source's take, leaning the way the group leans. An LLM writes every group's pieces when setup ends, from the scenario, the group, the alignment text and the goal; each is shown when its event happens.
 - Each piece has a type, a title or source line, and its content.
-- Every piece starts switched off. The player turns pieces on and off and can add their own as free text, which starts switched on. Player evidence counts the same as generated evidence.
+- Every piece arrives switched off: agents draw on the evidence the player activates. The player turns pieces on and off and can add their own as free text, which starts switched on. Player evidence counts the same as generated evidence.
 - A rumour is a lead rather than a source: agents who take it up look for sources of their own that bear it out (§5).
 - Evidence can be added or removed at any time during play. Pieces can't be reordered: order doesn't affect agents.
 - Evidence isn't checked to see if it exists. The analysis treats it however themefinder does.
-- The example submission in the briefing is first written with no evidence active, and rewritten when the active evidence changes. Rewrites are cached per combination of active evidence, and rapid changes are debounced.
+- The example submission is first written with no evidence active, and rewritten when the active evidence changes. Rewrites are cached per combination of active evidence, and rapid changes are debounced.
 
 ### 8.5 Timeline and events
 
@@ -250,7 +248,6 @@ The first scenario's events are still to be written, for example:
 
 - each of the group's agents as a square at its writing time, by status: still to write, writing, submitted, screened out; selecting one shows the agent's name, description and traits, with a link to its row in the agents table (§5.1)
 - world events that have happened, as triangles at their day; selecting one shows the news
-- the analysis runs, as T marks along the bottom: every run interval and the final run
 
 A one-line key sits beneath it.
 
@@ -386,7 +383,7 @@ Every number that may change after playtests. These are settings in `config.toml
 | Rate limit per group | 1 submission per second | Safety limit; the timeline sets the real pace |
 | Pace curve | Low to high, random spikes per group | §8.5 |
 | Suggested goals per group | 3 | |
-| Evidence pieces per group | 3: academic study, newspaper article, rumour | §8.4 |
+| Evidence pieces per group | One per world event, arriving with it | §8.4 |
 | Evidence switched on at first | None | §8.4 |
 | Agent timeline window | 30 days | §8.5 |
 | Persona dimensions and spread | See §5.1 | Writing variety |

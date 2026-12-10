@@ -190,7 +190,7 @@ async def suggest_goals(ai: AI, scenario: dict, group: dict, settings: dict) -> 
 
 # ---------------------------------------------------------------- evidence
 
-EVIDENCE = """You are preparing material that members of a group might draw on when they respond to a UK Government public consultation.
+EVIDENCE = """You are preparing material that members of a group will come across during a UK Government public consultation, as news breaks.
 
 {consultation}
 
@@ -198,10 +198,12 @@ EVIDENCE = """You are preparing material that members of a group might draw on w
 
 THE GROUP'S GOAL FOR THE CONSULTATION: {goal}
 
-Write {n} pieces of evidence the group's members could cite or be influenced by, one of each TYPE below, in this order:
-{types}
+These things happen in the world during the consultation, in this order:
+{events}
 
-Each piece should help the group toward its goal, in a way that fits the group's character as described. Make them concrete and specific: names of (fictional) studies, outlets, places, figures, dates or quotes as fits the type. They don't have to be verified or even true. A rumour is something people are saying, with no source: a claim, heard second-hand, that members might go and look into. Each piece has a type, a title or source line, and content of 40 to 120 words written as the piece itself (for an article, an extract; for a study, its key findings; for a rumour, what people are saying and where it's going round)."""
+For EACH of them, in the same order, write one piece of evidence that reaches this group because of it: the event as the group would come across it, from a source this group would read or trust, with that source's take on it. The source and the take follow the group's point of view as described: an outlet, forum, trade publication, report, post or rumour it would actually see, leaning the way the group leans. A piece can bring in new figures, quotes or findings that bear on the event. Make each concrete and specific: names of (fictional) outlets, people, places, figures, dates or quotes as fits. They don't have to be verified or even true. A rumour is something people are saying, with no source: a claim, heard second-hand, that members might go and look into; use one now and then, not every time.
+
+Each piece has a type (a few words, such as "newspaper article", "forum thread", "trade report", "academic study", "social media post" or "rumour"), a title or source line, and content of 40 to 120 words written as the piece itself."""
 
 
 class Piece(BaseModel):
@@ -214,15 +216,17 @@ class Pieces(BaseModel):
     pieces: list[Piece]
 
 
-async def make_evidence(ai: AI, scenario: dict, group: dict, goal: str, settings: dict, rng: random.Random) -> list[dict]:
-    n, types = settings["evidence"]["pieces"], list(settings["evidence"]["types"])
-    chosen = [types[i % len(types)] for i in range(n)]
-    prompt = EVIDENCE.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group), goal=goal,
-                             n=n, types="\n".join(f"{i + 1}. {t}" for i, t in enumerate(chosen)))
+async def make_event_evidence(ai: AI, scenario: dict, group: dict, goal: str | None, events: list[dict]) -> list[dict]:
+    """One piece of evidence for each world event, from a source and with a take that fit the group. In the order of
+    `events`; each piece carries its event's id."""
+    if not events:
+        return []
+    listing = "\n".join(f"{i + 1}. {e['title']}: {e['text']}" for i, e in enumerate(events))
+    prompt = EVIDENCE.format(consultation=consultation_brief(scenario), group=group_brief(scenario, group),
+                             goal=goal or "not settled yet", events=listing)
     result = await ai.parse("generation", prompt, Pieces, temperature=0.9, purpose="generation")
-    # The type is the one asked for, whatever the model wrote, so a rumour is always a rumour
-    return [{"type": chosen[i] if i < len(chosen) else p.type.strip().lower(), "title": p.title.strip(),
-             "content": p.content.strip()} for i, p in enumerate(result.pieces[:n])]
+    return [{"type": p.type.strip().lower() or "news", "title": p.title.strip(), "content": p.content.strip(),
+             "event_id": e["id"]} for e, p in zip(events, result.pieces)]
 
 
 # ---------------------------------------------------------------- responses

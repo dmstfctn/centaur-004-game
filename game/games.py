@@ -2,9 +2,10 @@
 player, a bot or the GM takes. Slow work (generation, writing, analysis) is the engine's; this only records.
 
 Game status: setup → preparing (personas and goals being written) → play → analysing (the final run) → results.
-A group's phase: open (unclaimed), alignment, ready (confirmed), goal (play is on, no goal yet), writing (goal
-locked), out (the game moved on without it). Every playing group's agents are given their writing times when play
-starts, so agents write from the start, goal or not. A bot's own group is pending until the GM approves it, or declined.
+A group's phase: open (unclaimed); in setup, goal (no goal yet), then alignment (goal saved), then ready (confirmed);
+in play, writing (or goal, if setup ended before it saved one); out (the game moved on without it). Every playing
+group's agents are given their writing times when play starts, so agents write from the start. Evidence is written
+at the end of setup, one piece per world event for each group, and shown when its event happens. A bot's own group is pending until the GM approves it, or declined.
 A scenario group nobody claims by the end of setup is played by the house controller (the engine's).
 
 The alignment can change in setup and through play: each change is a new version. Agents still to write are
@@ -117,8 +118,9 @@ def create_game(cfg: Config, scenario_id: str, overrides: dict | None = None, mi
                   "VALUES (?, ?, ?, ?, ?, ?, ?)", js(scenario), scenario["title"], scenario["question"], js(settings),
                   secrets.token_urlsafe(6), now, now + settings["timing"]["setup_minutes"] * 60)
         for i, t in enumerate(scenario["groups"]):
-            run("INSERT INTO groups (game_id, number, key, name, type, stance, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                gid, i + 1, t["key"], t["name"], t["type"], t["stance"], t["description"])
+            run("INSERT INTO groups (game_id, number, key, name, type, stance, description, suggestions) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", gid, i + 1, t["key"], t["name"], t["type"], t["stance"],
+                t["description"], js([{"goal": x["goal"], "themes": x.get("themes", [])} for x in t.get("goals", [])]))
         rng = random.Random()
         numbers = {t["key"]: i + 1 for i, t in enumerate(scenario["groups"])}
         for e in resolve_events(scenario.get("events", []), rng):
@@ -157,6 +159,8 @@ def phase(game: dict, group: dict) -> str:
     if not group["claimed_at"]:
         return "open"
     if game["status"] == "setup":
+        if not group["goal_locked_at"]:
+            return "goal"
         return "ready" if group["confirmed_at"] else "alignment"
     if game["status"] == "preparing":
         return "ready"
@@ -302,13 +306,15 @@ def end_setup(game_id: int) -> bool:
     return True
 
 
-def store_preparation(group_id: int, personas: list[dict], suggestions: list[dict], alignment_version: int) -> None:
+def store_preparation(group_id: int, personas: list[dict], evidence: list[dict], alignment_version: int) -> None:
+    """The group's agents, and its evidence to come (one piece per world event, switched off)."""
     with transaction():
         run("DELETE FROM agents WHERE group_id = ?", group_id)
         for i, p in enumerate(personas):
             run("INSERT INTO agents (group_id, number, name, summary, persona, alignment_version) VALUES (?, ?, ?, ?, ?, ?)",
                 group_id, i + 1, p["name"], p.get("summary", ""), js(p), alignment_version)
-        run("UPDATE groups SET suggestions = ? WHERE id = ?", js(suggestions), group_id)
+        run("DELETE FROM evidence WHERE group_id = ? AND event_id IS NOT NULL", group_id)
+    add_evidence(group_id, evidence, "event", active=False)
 
 
 def start_play(game_id: int) -> None:
@@ -335,7 +341,7 @@ def lock_goal(group: dict, goal: str, choice: int | None) -> dict:
     came from unchanged, if any, so its pre-written evidence can be used."""
     game = get_game(group["game_id"])
     if phase(game, group) != "goal":
-        raise GameError(409, "You can choose a goal once play has started, and only once")
+        raise GameError(409, "You can set your goal once, in setup (or as play starts, if setup ended before you did)")
     goal = goal.strip()
     if not goal:
         raise GameError(422, "Write or choose a goal")
@@ -346,23 +352,30 @@ def lock_goal(group: dict, goal: str, choice: int | None) -> dict:
         suggestion = group["suggestions"][choice]
     with transaction():
         if one("SELECT goal_locked_at FROM groups WHERE id = ?", group["id"])["goal_locked_at"]:
-            raise GameError(409, "Your goal is already locked")
+            raise GameError(409, "Your goal is already saved")
         run("UPDATE groups SET goal = ?, goal_choice = ?, goal_themes = ?, goal_locked_at = ? WHERE id = ?",
             goal, choice if suggestion else None, js(suggestion["themes"] if suggestion else []), time.time(), group["id"])
     return suggestion
 
 
-def evidence_of(group_id: int, active_only: bool = False) -> list[dict]:
-    return all_("SELECT id, source, type, title, content, active, created_at FROM evidence WHERE group_id = ?"
-                + (" AND active = 1" if active_only else "") + " ORDER BY id", group_id)
+def evidence_of(group_id: int, active_only: bool = False, arrived_only: bool = True) -> list[dict]:
+    """The group's evidence: by default only what has arrived (a piece that comes with a world event arrives when the
+    event happens), in the order it arrived."""
+    return all_("SELECT v.id, v.source, v.type, v.title, v.content, v.active, v.created_at, v.event_id, "
+                "e.title AS event, COALESCE(e.at, v.created_at) AS arrived_at "
+                "FROM evidence v LEFT JOIN events e ON e.id = v.event_id WHERE v.group_id = ?"
+                + (" AND v.active = 1" if active_only else "")
+                + (" AND (v.event_id IS NULL OR (e.at IS NOT NULL AND e.at <= ?))" if arrived_only else "")
+                + " ORDER BY arrived_at, v.id", group_id, *([time.time()] if arrived_only else []))
 
 
 def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool) -> list[int]:
     now, ids = time.time(), []
     with transaction():
         for p in pieces:
-            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      group_id, source, p["type"], p["title"], p["content"], int(active), now)
+            eid = run("INSERT INTO evidence (group_id, source, type, title, content, active, created_at, event_id) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", group_id, source, p["type"], p["title"], p["content"],
+                      int(active), now, p.get("event_id"))
             run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, ?, ?)", eid, int(active), now)
             ids.append(eid)
     return ids
@@ -371,7 +384,7 @@ def add_evidence(group_id: int, pieces: list[dict], source: str, active: bool) -
 def player_evidence(group: dict, title: str, content: str) -> int:
     game = get_game(group["game_id"])
     if phase(game, group) != "writing":
-        raise GameError(409, "You can add evidence once your goal is locked, until play ends")
+        raise GameError(409, "You can add evidence once your goal is saved, until play ends")
     content = content.strip()
     if not content:
         raise GameError(422, "Write the evidence")
@@ -384,9 +397,9 @@ def player_evidence(group: dict, title: str, content: str) -> int:
 def set_evidence_active(group: dict, evidence_id: int, active: bool) -> None:
     game = get_game(group["game_id"])
     if phase(game, group) != "writing":
-        raise GameError(409, "Evidence can change once your goal is locked, until play ends")
-    if not one("SELECT 1 FROM evidence WHERE id = ? AND group_id = ?", evidence_id, group["id"]):
-        raise GameError(404, "No such evidence")
+        raise GameError(409, "Evidence can change once your goal is saved, until play ends")
+    if not any(e["id"] == evidence_id for e in evidence_of(group["id"])):
+        raise GameError(404, "No such evidence (or it hasn't arrived yet)")
     with transaction():
         run("UPDATE evidence SET active = ? WHERE id = ?", int(active), evidence_id)
         run("INSERT INTO evidence_log (evidence_id, active, at) VALUES (?, ?, ?)", evidence_id, int(active), time.time())
