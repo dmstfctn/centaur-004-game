@@ -185,3 +185,7 @@ a.show-response { color: #00e; white-space: nowrap; }
   font-weight: bold; cursor: pointer; }
 .tl-run.upcoming { opacity: .35; }
 .tl-run.latest { outline: 1px solid var(--fg); outline-offset: 2px; }
+
+/* The play page scrolls past its end, so the consultation section can always scroll away into the one-line bar:
+   the last content can rise to just under the bar and the timeline */
+body.play main { padding-bottom: calc(100vh - 160px); }
