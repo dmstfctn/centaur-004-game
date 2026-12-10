@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Facilitator</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:,">
 </head>
 <body class="dark admin">
 <!-- The top bar: the page, the game shown, a new game, logging out. The consultation section goes under it -->
@@ -403,7 +404,7 @@ document.addEventListener("click", ev => {
 });
 
 load();
-setInterval(load, 3000);
+setInterval(() => { if (!$("#app").classList.contains("hidden")) load(); }, 3000);  // not while logged out
 setInterval(moveNow, 1000);
 </script>
 </body>

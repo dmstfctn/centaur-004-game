@@ -21,7 +21,9 @@ import re
 import secrets
 import time
 
-from .config import Config, all_mini, game_settings
+from functools import cache
+
+from .config import Config, all_mini, game_settings, load_config, merge
 from .db import all_, js, one, run, transaction, unjs
 from .scenarios import STANCES, load_scenario
 from .timeline import day_at, resolve_events, time_of_day, write_times
@@ -68,12 +70,19 @@ def check_admin_password(cfg: Config, password: str) -> bool:
 
 # ---------------------------------------------------------------- games
 
+@cache
+def _defaults() -> dict:
+    return load_config().defaults
+
+
 def game_dict(row: dict | None) -> dict | None:
     if row is None:
         return None
     g = dict(row)
     g["scenario"] = unjs(g["scenario"])
-    g["settings"] = unjs(g["settings"])
+    # A game keeps the settings it was created with; any added since (a game from an earlier version) come from
+    # config.toml's defaults, so older games still open
+    g["settings"] = merge(_defaults(), unjs(g["settings"]))
     return g
 
 
