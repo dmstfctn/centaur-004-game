@@ -72,7 +72,7 @@ def group_view(group: dict) -> dict:
                                         "alignment_version", "bot", "house", "approval")},
         "phase": phase,
         "alignment_questions": G.ALIGNMENT_QUESTIONS,
-        "trait_options": {k: list(dict.fromkeys(s["personas"][k])) for k in G.TRAITS},
+        "trait_options": G.trait_options(s),
         "timeline_window_days": s["timeline"]["window_days"],
         "confirmed": bool(group["confirmed_at"]),
         "events": [{k: e[k] for k in ("day", "at", "title", "text")} for e in G.events_so_far(g["id"])],

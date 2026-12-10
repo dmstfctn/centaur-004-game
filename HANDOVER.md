@@ -71,5 +71,5 @@ Changes made by hand-testing the pages after version 3. `game-design.md` §14 de
 
 ## Local test setup
 
-- `.claude/launch.json` (git-ignored) has `game-test`: a throwaway admin password and `var/v3-test.db`.
+- `.claude/launch.json` (git-ignored) has `game-test`: a throwaway admin password and `var/ui-test.db`.
 - `.env` holds the OpenAI key and is git-ignored.

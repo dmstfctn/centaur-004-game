@@ -24,7 +24,7 @@ On Windows, if `uv sync` fails with "Missing expected target directory for Pytho
 - `/bots?game=<id>`: instructions for a bot playing through the API (Markdown, no secrets). Bots can't take the scenario's groups: during setup a bot asks to join with its own group (`POST /api/join/<code>/bot` with name, type, stance and description), gets the group's key and a token at once, and plays once the facilitator approves.
 - `/styleguide`: every element and module on sample data, with the real `style.css`, for working on the look.
 
-The group API (players' pages and bots alike; token in `Authorization: Bearer …` or the group cookie): `GET /api/group`, `POST /api/alignment`, `POST /api/goal`, `POST /api/evidence`, `PATCH`/`DELETE /api/evidence/<id>`, `POST /api/example`, `POST /api/start`, `PATCH /api/agents/<id>` (traits), `POST /api/agents/<id>/realign`, `GET /api/themes`. Results: `GET /api/results/<game>`. Export (facilitator any time, everyone after the results): `GET /api/export/<game>.json` or `.zip`.
+The group API (players' pages and bots alike; token in `Authorization: Bearer …` or the group cookie): `GET /api/group`, `POST /api/alignment`, `POST /api/goal`, `POST /api/evidence`, `PATCH`/`DELETE /api/evidence/<id>`, `POST /api/example`, `PATCH /api/agents/<id>` (traits), `POST /api/agents/<id>/realign`, `GET /api/themes`. Results: `GET /api/results/<game>`. Export (facilitator any time, everyone after the results): `GET /api/export/<game>.json` or `.zip`.
 
 For local testing, `GAME_DATABASE=var/test.db` uses a separate database, and `ADMIN_PASSWORD` in the environment overrides `.env` (`GAME_ENV_FILE` points at another env file).
 

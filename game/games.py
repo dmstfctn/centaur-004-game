@@ -26,10 +26,9 @@ from functools import cache
 
 from .config import Config, all_mini, game_settings, load_config, merge
 from .db import all_, js, one, run, transaction, unjs
+from .generation import TRAITS, trait_options
 from .scenarios import STANCES, load_scenario
 from .timeline import day_at, resolve_events, time_of_day, write_times
-
-TRAITS = ("register", "length", "tone", "evidence_habit")  # an agent's traits the player can change
 
 ALIGNMENT_QUESTIONS = [
     "Good or evil, lawful or chaotic: where does your group sit, and why?",
@@ -426,7 +425,7 @@ def set_agent_traits(group: dict, agent_id: int, changes: dict, settings: dict) 
     """The player changes some of an agent's four traits. They take effect at once; the engine then rewrites the rest
     of the persona to fit (the agent waits to write until it's done). Returns the new traits."""
     a = editable_agent(group, agent_id)
-    options = {k: list(dict.fromkeys(settings["personas"][k])) for k in TRAITS}
+    options = trait_options(settings)
     if not changes:
         raise GameError(422, "Send at least one of " + ", ".join(options))
     for k, v in changes.items():

@@ -125,9 +125,10 @@
 <script src="/static/common.js"></script>
 <script>
 let data = null, evidenceEdits = 0, agentEdits = 0, shownPhase = null, exampleTimer = null, exampleKey = null, exampleBusy = false;
-let openResponses = new Set();
+let openResponses = new Set();  // agents whose response is open under their row
 let viewedAgent = null;  // the agent "view" in a timeline popup scrolled to: its name is bold until the next click
-let themesSeen = null, themesOn = false;  // themesOn: the themes are showing in the consultation section  // the latest analysis the player has had on screen (kept in localStorage per group)  // agents whose response is open under their row
+let themesSeen = null;  // the latest analysis the player has had on screen (kept in localStorage per group)
+let themesOn = false;  // the themes are showing in the consultation section
 let follow = true, autoScroll = null, selected = null, alignDirty = false;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
 
@@ -298,9 +299,8 @@ function renderTimeline() {
   const runs = times.map((t, i) => `<button type="button" class="tl-run ${t <= now() ? "done" : "upcoming"} ${i === latest ? "latest" : ""} ${selected === "r" + i ? "selected" : ""}" data-sel="r${i}"
       style="left:${Math.min(width - 7, x(dayOf(t)))}px;top:${lanesEnd + 3}px" aria-label="${esc(runText(i))}" title="${esc(runText(i))}"></button>`).join("");
   const nowX = x(gameDay(c));
-  const empty = "";
   setHtml(box, `<div class="track" style="width:${width}px;height:${height}px">${days}${events}${agents}${runs}
-      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>${empty}`);
+      <div class="tl-now ${nowX > width - 30 ? "end" : ""}" id="tl-now" style="left:${nowX}px"><span>now</span></div></div>`);
   renderSelection();
   if (follow) scrollToNow();
 }
@@ -319,7 +319,6 @@ function moveNow() {  // every second: the now line, and the view with it
   now.style.left = gameDay(c) * perDay + "px";
   now.classList.toggle("end", gameDay(c) * perDay > c.days * perDay - 30);  // label to the left of the line at the far end
   if (follow) scrollToNow();
-  placePopup();
   placePopup();
 }
 

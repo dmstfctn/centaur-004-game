@@ -62,7 +62,7 @@ class Personas(BaseModel):
     members: list[Persona]
 
 
-TRAITS = ("register", "length", "tone", "evidence_habit")
+TRAITS = ("register", "length", "tone", "evidence_habit")  # the system draws these; the player can change them
 
 
 def with_words(traits: dict, settings: dict) -> dict:
