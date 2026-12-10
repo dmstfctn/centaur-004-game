@@ -164,7 +164,9 @@ CREATE TABLE IF NOT EXISTS runs (
     step TEXT,
     log TEXT NOT NULL DEFAULT '[]',
     cost REAL,
-    error TEXT
+    error TEXT,
+    summary TEXT,                    -- final run: the executive summary, the government's response (JSON)
+    summary_error TEXT
 );
 
 CREATE TABLE IF NOT EXISTS filter_results (
@@ -266,6 +268,8 @@ ADDED_COLUMNS = [
     ("agents", "edited_at", "REAL"),
     ("agents", "persona_pending", "INTEGER NOT NULL DEFAULT 0"),
     ("submissions", "source_found", "TEXT NOT NULL DEFAULT ''"),
+    ("runs", "summary", "TEXT"),
+    ("runs", "summary_error", "TEXT"),
 ]
 
 

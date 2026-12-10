@@ -55,6 +55,16 @@ These aren't spelled out in the design and were judgement calls:
 - **Evidence types** are fixed in order and the type stored is the one asked for, whatever the model calls it, so the rumour is always labelled `rumour`.
 - **Database changes** are added to an existing database on start (new columns and tables only).
 
+## Executive summary
+
+The results page opens with an executive summary: the government's response to the consultation, as if it had used Consult (design §11.5). Modelled on the government's July 2026 response to "Growing up in the online world" (analysed with Consult) and its methodology annex, which describes themes by prevalence words, not percentages, and attributes quotes by type of respondent.
+
+- Written by `game/summary.py` as the last step of the final run, under the run's cost (purpose `summary`; about $0.02 on gpt-4.1). A failure is stored in `runs.summary_error` and the run still finishes. The facilitator's "Rewrite summary" button writes a new one.
+- Stored as JSON in `runs.summary`: title, sections of paragraph, quote and bullet blocks, word count. Quotes carry the response's id; the results view adds the group and agent for the hover box.
+- Quotes are checked word for word against the response they cite (ignoring case, curly quotes and spacing); any that aren't found are dropped and counted.
+- The government's decision follows the balance of views, as the prompt sets out. It's in-world: it says officials reviewed the themes, which in the game nobody does.
+- Respondents are given to the model as "Respondent type A, B..." with each group's type and description, so it describes them by type; the description can still carry a group's character (e.g. "members of an online parenting forum").
+
 ## Interface after version 3
 
 Changes made by hand-testing the pages after version 3. `game-design.md` §14 describes the result.

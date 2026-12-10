@@ -218,3 +218,34 @@ body.play main { padding-bottom: calc(100vh - 160px); }
   /* the links that would sit above the group name move to the right, level with the contents */
   body.play .page-links { position: fixed; right: 16px; width: 140px; z-index: 4; margin: 0; display: block; text-align: right; }
 }
+
+/* The executive summary on the results page: the government's response, as a document page */
+.exec-summary { border: var(--line); padding: 24px 32px; margin: 16px 0 28px; max-width: 46rem; }
+.exec-summary .doc-kicker { margin: 0; font-size: small; text-transform: uppercase; letter-spacing: .06em; }
+.exec-summary h2 { margin: 2px 0 4px; font-size: 1.7em; }
+.exec-summary .doc-title { margin: 0 0 14px; font-weight: bold; }
+.exec-summary h3 { margin: 20px 0 6px; font-size: 1.2em; }
+.exec-summary p, .exec-summary li { line-height: 1.45; }
+.exec-summary ul { padding-left: 22px; }
+.doc-quote { margin: 12px 0; padding-left: 14px; border-left: 3px solid var(--fg); }
+.doc-quote p { margin: 0; }
+.doc-quote footer { font-size: small; margin-top: 3px; }
+/* A quote is underlined; hovering or focusing it shows who wrote it, with a link to the response */
+.quote-src { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.quote-src:focus { outline: 1px solid var(--fg); outline-offset: 2px; }
+.quote-tip { display: none; position: absolute; left: 0; top: 100%; z-index: 20; width: max-content; max-width: min(340px, 80vw);
+  background: var(--bg); border: var(--line); padding: 6px 9px; box-shadow: 2px 2px 0 var(--fg); font-size: small; line-height: 1.35; cursor: auto; }
+.quote-src:hover .quote-tip, .quote-src:focus .quote-tip, .quote-src:focus-within .quote-tip { display: block; }
+.quote-tip a { color: var(--fg); }
+.exec-summary .doc-foot { margin: 18px 0 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 600px) { .exec-summary { padding: 16px; } }
+
+/* Printing the executive summary on its own, on A4 */
+@page { size: A4; margin: 16mm 18mm; }
+@media print {
+  body.print-summary .consult, body.print-summary .consult-bar, body.print-summary #msg,
+  body.print-summary #results > :not(#summary), .exec-summary .doc-foot, .quote-tip { display: none !important; }
+  body.print-summary main { padding: 0; max-width: none; }
+  body.print-summary .exec-summary { border: 0; padding: 0; margin: 0; max-width: none; font-size: 11pt; }
+  .quote-src { text-decoration: none; }
+}

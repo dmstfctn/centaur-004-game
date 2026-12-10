@@ -134,7 +134,7 @@ def latest_metrics(game_id: int) -> list[dict]:
                 "ORDER BY t.number", r["id"]) if r else []
 
 
-def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
+def admin_view(cfg: Config, game_id: int, active_run: int | None, writing_summary: bool = False) -> dict:
     g = G.get_game(game_id)
     groups = []
     for t in G.groups_of(game_id):
@@ -151,6 +151,9 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
     runs = all_("SELECT id, number, final, status, started_at, finished_at, snapshot_size, analysed, set_aside, step, "
                 "cost, error FROM runs WHERE game_id = ? ORDER BY id DESC", game_id)
     active = one("SELECT id, number, step, log, started_at FROM runs WHERE id = ?", active_run) if active_run else None
+    final = one("SELECT summary, summary_error FROM runs WHERE game_id = ? AND final = 1 AND status = 'done' "
+                "ORDER BY id DESC LIMIT 1", game_id)
+    summary = unjs(final["summary"]) if final else None
     if active:
         active["log"] = unjs(active["log"], [])
     return {
@@ -164,6 +167,10 @@ def admin_view(cfg: Config, game_id: int, active_run: int | None) -> dict:
         "active_run": active,
         "metrics": latest_metrics(game_id),
         "spend": spend(cfg, game_id),
+        # The executive summary of the latest final run: written, failed, or being (re)written
+        "summary": {"final_run": bool(final), "writing": writing_summary, "error": final and final["summary_error"],
+                    "words": summary and summary["words"], "written_at": summary and summary["written_at"],
+                    "dropped_quotes": summary and summary["dropped_quotes"]},
     }
 
 
@@ -187,11 +194,31 @@ def run_detail(run_id: int) -> dict:
 
 # ---------------------------------------------------------------- results
 
+def summary_view(raw: str | None) -> dict | None:
+    """The executive summary for the results page: each quote also carries who wrote it (group and agent), shown when
+    the reader hovers over it."""
+    s = unjs(raw)
+    if not s:
+        return None
+    ids = [b["response_id"] for sec in s["sections"] for b in sec["blocks"] if b["kind"] == "quote"]
+    who = {r["id"]: r for r in all_(
+        f"SELECT s.id, t.name AS \"group\", t.type AS group_type, t.bot, t.house, a.name AS agent, a.summary AS agent_summary "
+        f"FROM submissions s JOIN groups t ON t.id = s.group_id LEFT JOIN agents a ON a.id = s.agent_id "
+        f"WHERE s.id IN ({','.join('?' * len(ids))})", *ids)} if ids else {}
+    for sec in s["sections"]:
+        for b in sec["blocks"]:
+            if b["kind"] == "quote":
+                w = who.get(b["response_id"], {})
+                b["source"] = {k: w.get(k) for k in ("group", "group_type", "bot", "house", "agent", "agent_summary")}
+    return {k: s[k] for k in ("title", "sections", "words", "written_at")}
+
+
 def results_view(game_id: int) -> dict:
     """Everything, for everyone, once the final run is done (design §11.4)."""
     g = G.get_game(game_id)
     runs = done_runs(game_id)
     final = next((r for r in reversed(runs) if r["final"]), None)
+    summary = summary_view(one("SELECT summary FROM runs WHERE id = ?", final["id"])["summary"]) if final else None
     themes, _ = themes_with_history(game_id, final["id"] if final else None)
     groups = G.groups_of(game_id)
     series = {t["id"]: {"goal_satisfaction": [], "share_in_themes": [], "evidence_rich": []} for t in groups}
@@ -247,6 +274,7 @@ def results_view(game_id: int) -> dict:
                                 "outcome": unjs(final["outcome"])},
         "runs": [{"number": r["number"], "final": bool(r["final"]), "finished_at": r["finished_at"]} for r in runs],
         "themes": [{k: t[k] for k in ("label", "description", "count", "share", "position", "history", "new")} for t in themes],
+        "summary": summary,
         "groups": out_groups,
         "events": [{k: e[k] for k in ("day", "title", "text")} for e in G.events_so_far(g["id"], time.time())],
     }

@@ -338,7 +338,7 @@ def admin_state(request: Request, game: int | None = None):
     out = {"games": games, "scenarios": list_scenarios(), "defaults": cfg.defaults, "now": time.time(),
            "base_url": base_url(request), "view": None}
     if gid:
-        out["view"] = V.admin_view(cfg, gid, engine.active_run.get(gid))
+        out["view"] = V.admin_view(cfg, gid, engine.active_run.get(gid), engine.busy("summary", gid))
     return out
 
 
@@ -358,8 +358,9 @@ async def admin_create_game(request: Request):
     return {"id": G.create_game(cfg, text_field(d, "scenario"), overrides, mini=bool(d.get("mini")))}
 
 
+# async, so it runs on the event loop: "run" and "summary" start background tasks there
 @app.post("/api/admin/games/{game_id}/action/{action}", dependencies=[Depends(admin)])
-def admin_action(game_id: int, action: str):
+async def admin_action(game_id: int, action: str):
     g = G.get_game(game_id)
     if action == "end_setup":
         if not G.end_setup(game_id):
@@ -371,6 +372,8 @@ def admin_action(game_id: int, action: str):
         db_run("UPDATE games SET skip_next = ? WHERE id = ?", int(action == "skip"), game_id)
     elif action == "run":
         engine.trigger(game_id)
+    elif action == "summary":
+        engine.rewrite_summary(game_id)
     elif action == "clear_error":
         db_run("UPDATE games SET error = NULL WHERE id = ?", game_id)
     else:

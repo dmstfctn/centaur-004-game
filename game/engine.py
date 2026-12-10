@@ -4,8 +4,8 @@ Every second it moves each live game on: ends setup when everyone has confirmed 
 and goals (and the house controller's alignment for groups nobody claimed), starts play, prepares evidence, makes the
 house controller's moves, rewrites the personas of agents still to write when a group's alignment changes, sends
 agents to write when their time comes, screens new responses, runs the analysis every run interval, ends play, and
-runs the final analysis once the last responses are in. Example submissions and the player's changes to an agent are
-written on request.
+runs the final analysis once the last responses are in, ending with the executive summary (the government's response).
+Example submissions, the player's changes to an agent and the GM's rewrites of the summary are written on request.
 """
 
 import asyncio
@@ -24,6 +24,7 @@ from .config import Config
 from .db import all_, from_blob, js, many, one, run, to_blob, transaction, unjs
 from .filters.screen import model_tag, screen
 from .llm import AI, Meter, save_usage, usage_cost
+from .summary import write_summary
 
 log = logging.getLogger("game")
 
@@ -411,6 +412,8 @@ class Engine:
         try:
             async with AI(self.cfg, g["settings"]["models"], meter) as ai:
                 await self._analyse(g, run_id, final, ai, say)
+                if final:
+                    await self.summarise(run_id, ai, say)
             run("UPDATE runs SET status = 'done', finished_at = ? WHERE id = ?", time.time(), run_id)
             if final:
                 run("UPDATE games SET status = 'results' WHERE id = ? AND status = 'analysing'", game_id)
@@ -444,6 +447,48 @@ class Engine:
                                previous=prev)
         self.store(run_id, r, prev)
         say(f"Done: {len(r['themes'])} themes from {r['analysed']} responses")
+
+    # ------------------------------------------------------------ the executive summary
+
+    async def summarise(self, run_id: int, ai: AI, say=None) -> None:
+        """Write the final run's executive summary. A failure is stored for the GM, not raised: the results stand."""
+        say = say or (lambda m: log.info("run %s: %s", run_id, m))
+        say("Writing the executive summary")
+        try:
+            s = await write_summary(ai, run_id)
+        except Exception as e:
+            log.exception("executive summary for run %s failed", run_id)
+            run("UPDATE runs SET summary_error = ? WHERE id = ?", f"{type(e).__name__}: {e}", run_id)
+            say(f"The executive summary failed: {type(e).__name__}: {e}")
+            return
+        if s is None:
+            say("No themes, so no executive summary")
+            return
+        run("UPDATE runs SET summary = ?, summary_error = NULL WHERE id = ?", js(s), run_id)
+        say(f"Executive summary: {s['words']} words" + (f", {s['dropped_quotes']} quote(s) dropped as not word for word"
+                                                        if s["dropped_quotes"] else ""))
+
+    def rewrite_summary(self, game_id: int) -> None:
+        """The GM's "rewrite summary": a new executive summary for the latest final run, in the background."""
+        g = G.get_game(game_id)
+        r = one("SELECT id FROM runs WHERE game_id = ? AND final = 1 AND status = 'done' ORDER BY id DESC LIMIT 1", game_id)
+        if not r:
+            raise G.GameError(409, "There's no finished final analysis to summarise")
+        if self.busy("run", game_id) or self.busy("summary", game_id):
+            raise G.GameError(409, "The analysis or the summary is still being written")
+        run("UPDATE runs SET summary_error = NULL WHERE id = ?", r["id"])
+
+        async def rewrite():
+            meter = Meter()
+            try:
+                async with AI(self.cfg, g["settings"]["models"], meter) as ai:
+                    await self.summarise(r["id"], ai)
+            finally:
+                run("UPDATE runs SET cost = COALESCE(cost, 0) + ? WHERE id = ?", usage_cost(meter.rows(), self.cfg.prices),
+                    r["id"])
+                save_usage(game_id, meter, r["id"])
+
+        self.spawn("summary", game_id, rewrite(), game_id)
 
     def previous_run(self, game_id: int, run_id: int) -> dict | None:
         prev = one("SELECT id FROM runs WHERE game_id = ? AND status = 'done' AND id < ? ORDER BY id DESC LIMIT 1",

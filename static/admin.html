@@ -63,8 +63,10 @@
             <button type="button" class="danger" data-action="end_play">End play now</button>
             <button type="button" class="secondary" data-action="skip" id="skip-btn">Skip next run</button>
             <button type="button" class="secondary" data-action="run" id="run-btn">Run now</button>
+            <button type="button" class="secondary hidden" data-action="summary" id="summary-btn">Rewrite summary</button>
           </div>
         </div>
+        <p class="muted small hidden" id="summary-state" style="margin:6px 0 0"></p>
         <p class="msg" id="g-msg"></p>
         <p class="msg bad hidden" id="g-error"></p>
       </div>
@@ -173,6 +175,15 @@ function render() {
   $("#skip-btn").disabled = g.status !== "play";
   $("#run-btn").textContent = g.status === "play" ? "Run now" : "Rerun final analysis";
   $("#run-btn").disabled = !["play", "analysing", "results"].includes(g.status) || !!v.active_run;
+  // The executive summary on the results page: written after the final run; the facilitator can have it rewritten
+  const sm = v.summary, smOn = sm.final_run && !v.active_run;
+  $("#summary-btn").classList.toggle("hidden", !smOn);
+  $("#summary-btn").disabled = sm.writing;
+  $("#summary-state").classList.toggle("hidden", !smOn);
+  $("#summary-state").textContent = !smOn ? "" : sm.writing ? "Executive summary: being written…"
+    : sm.error ? `Executive summary failed: ${sm.error}`
+    : sm.words ? `Executive summary: ${sm.words} words, written ${clock(sm.written_at)}${sm.dropped_quotes ? `; ${sm.dropped_quotes} quote(s) dropped as not word for word` : ""}`
+    : "No executive summary";
   $("#g-error").classList.toggle("hidden", !g.error);
   setHtml("#g-error", g.error ? `${esc(g.error)} <button type="button" class="secondary" data-action="clear_error">Clear</button>` : "");
 
@@ -382,6 +393,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("button[data-action]");
   if (b) {
     if (b.dataset.action === "end_play" && !confirm("End play now? Agents still to write will stop.")) return;
+    if (b.dataset.action === "summary" && !confirm("Rewrite the executive summary? The new one replaces it on the results page.")) return;
     act(() => api(`/api/admin/games/${gameId}/action/${b.dataset.action}`, { method: "POST" }));
   }
   const decide = ev.target.closest("button[data-decide]");

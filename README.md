@@ -20,7 +20,7 @@ On Windows, if `uv sync` fails with "Missing expected target directory for Pytho
 - `/admin`: the facilitator's page (password from `ADMIN_PASSWORD` in `.env`). A top bar that stays on screen (the game shown, New game, Log out), the consultation section, and a timeline with every world event and analysis run, those still to come faded. Create a game from a scenario (with its timings, agents per group, run interval, and "all on mini" for tests), send players the join link, end setup or play early, skip or trigger runs, watch each run's log, the groups, the scores (the facilitator's only until the results) and the spend. Approve or decline the groups external bots ask to bring.
 - `/join/<code>`: players read the scenario and pick a group. They get a link to keep: it brings them back to their group.
 - `/play`: a player's page, through every phase: alignment, then play (goal, then evidence and the example submission). At the top, the consultation in black with the themes beside it and the time left, then the agent timeline, fixed under it as the page scrolls, with the news and analysis runs on it. Below: the goal, the alignment (which can still change), the evidence, the example submission, and the agents, whose traits can be changed and whose responses open in their rows. A contents list sits on the left on wide screens.
-- `/results/<game>`: everything, for everyone, once the final analysis is done: the final themes in the black consultation section at the top, the outcome, then each group.
+- `/results/<game>`: everything, for everyone, once the final analysis is done: the final themes in the black consultation section at the top, the executive summary (the government's response, with quotes that show who wrote them on hover; it prints on its own on A4), the outcome, then each group.
 - `/bots?game=<id>`: instructions for a bot playing through the API (Markdown, no secrets). Bots can't take the scenario's groups: during setup a bot asks to join with its own group (`POST /api/join/<code>/bot` with name, type, stance and description), gets the group's key and a token at once, and plays once the facilitator approves.
 - `/styleguide`: every element and module on sample data, with the real `style.css`, for working on the look.
 
@@ -34,7 +34,7 @@ For local testing, `GAME_DATABASE=var/test.db` uses a separate database, and `AD
 2. **Preparing** (seconds): the system writes the auto bot's alignment for its groups, each group's personas (traits drawn from `[game.personas]`, the rest by an LLM) and three suggested goals. Evidence for each suggestion (an academic study, a newspaper article and a rumour) is written in the background.
 3. **Play** (30 min): agents start writing at once, every group's given their times when play starts; players lock a goal and switch evidence on (none is on at first). Until a group's goal is locked, its agents write from the alignment alone. Each agent writes once, at a time on its group's pace curve (low to high, random spikes per group, spikes at world events). Players can change an agent's traits until it writes (the rest of its persona is rewritten to fit) and change the alignment (agents still to write are rewritten from it, except those the player changed, which offer an update). The auto bot locks a random suggested goal and switches on random evidence. Responses are screened for junk on arrival; the analysis runs every 5 minutes.
 4. **Final analysis**: once the last responses are written and screened, a final run analyses everything, scores each group and works out whether the consultation came out for or against.
-5. **Results**: themes, outcome, each group's metrics across runs, goals, alignments, evidence, personas and every response.
+5. **Results**: the executive summary (written by the final run as the government's response; the facilitator can rewrite it), themes, outcome, each group's metrics across runs, goals, alignments, evidence, personas and every response.
 
 ## Simulate a game
 
@@ -60,6 +60,7 @@ To Hetzner Cloud, with Caddy for HTTPS: see [deploy/README.md](deploy/README.md)
 - `game/filters/`: the screen (on arrival) and near-duplicates (at each run)
 - `game/matching.py`: matches each run's themes to the previous run's
 - `game/assess.py`: the goal judge, the metrics and the for-or-against outcome
+- `game/summary.py`: the executive summary on the results page, written as the government's response
 - `game/views.py`: what players, the GM and the results show; the export
 - `game/llm.py`: OpenAI calls with token accounting
 - `game/simulate.py`: a simulated game through the HTTP API
