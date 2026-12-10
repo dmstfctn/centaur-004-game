@@ -29,6 +29,12 @@
   ],
   "events": [
     {
+      "days": [0.2, 1.8],
+      "title": "Study of pupils' sleep published",
+      "text": "A university study of 3,000 secondary school pupils in England is published. Pupils who drank high-caffeine energy drinks on most school days slept about 40 minutes less a night and were more likely to report trouble concentrating in lessons. Most said they bought the drinks from shops and supermarkets; fewer than one in ten said they usually bought them from vending machines.",
+      "spikes": []
+    },
+    {
       "days": [3, 6],
       "title": "Teenager treated in hospital",
       "text": "A regional newspaper reports that a 14-year-old was treated in hospital for heart palpitations after drinking three high-caffeine energy drinks bought from a vending machine at a leisure centre.",
