@@ -208,6 +208,17 @@ function placeContents() {
   for (const el of [$("#toc"), $("#page-links")]) el.style.top = Math.max(below, 0) + 16 + "px";
   const head = $("#toc > b"), html = tocHead();
   if (head && head.outerHTML !== html) head.outerHTML = html;
+  markCurrentSection(below);
+}
+
+// The section in view is bold in the contents: the last one whose heading has reached the top, just under the
+// fixed bar and strip; before any has, the first whose heading is on screen
+function markCurrentSection(top) {
+  const line = top + 60, links = [...document.querySelectorAll("#toc a[data-toc]")];
+  const headTop = a => $(`#${a.dataset.toc} :is(h2, h3)`)?.getBoundingClientRect().top ?? Infinity;
+  let current = links.filter(a => headTop(a) <= line).pop()
+    || links.find(a => headTop(a) > top && headTop(a) < innerHeight) || null;
+  for (const a of document.querySelectorAll("#toc a[data-toc]")) a.classList.toggle("current", a === current);
 }
 
 // Smooth scroll so the section's heading lands just under the bar and the strip

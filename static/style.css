@@ -196,6 +196,7 @@ body.play main { padding-bottom: calc(100vh - 160px); }
 /* Contents on the play page: a short list in the left margin, only when the screen leaves room beside the column */
 .toc { position: fixed; left: 16px; width: 140px; z-index: 4; display: none; }
 .toc a { color: var(--fg); }
+.toc a.current { font-weight: bold; }
 .toc ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .toc li { padding: 2px 0; }
 @media (min-width: 1400px) {
