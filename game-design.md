@@ -381,7 +381,7 @@ The results include the executive summary of the government's response to the co
 - 3 to 5 quotes, attributed by type ("Parent, individual response"). A quote must be the respondent's exact words: one that isn't found in the response it cites is dropped. On the results page each quote is underlined; hovering over it shows the group and agent that wrote it, with a link to the response
 - a decision on the proposal that follows the balance of views and the strength of the arguments: proceed, adjusted, where most support it; don't proceed as proposed where most oppose it; a modified, narrower or phased form, or further work, where views are split
 
-If writing it fails, the results stand without it. The facilitator can rewrite it. It sits under the outcome, in a box that is closed until opened.
+If writing it fails, the results stand without it. The facilitator can rewrite it. It sits under the outcome in a card headed "The government's response", closed until opened; open, the summary is set on a centred sheet the shape of A4.
 
 ## 12. Tuning
 

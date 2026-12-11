@@ -14,9 +14,9 @@
     <div class="card" id="outcome"></div>
     <!-- The executive summary: the government's response to the consultation, written after the final analysis.
          Closed at first; the open state lives on the <details>, so refreshing its body doesn't close it. -->
-    <details class="exec-summary hidden" id="summary">
-      <summary><h2>Executive summary</h2><span class="doc-kicker">The government's response to the consultation</span></summary>
-      <div id="summary-body"></div>
+    <details class="card exec-summary hidden" id="summary">
+      <summary><h2>The government's response</h2></summary>
+      <article class="a4-sheet" id="summary-body" aria-label="Executive summary"></article>
     </details>
     <h2>Groups</h2>
     <p class="muted small">There's no winner. Goal satisfaction: the share of analysed responses in themes that satisfy the group's goal (partial matches count half). Share in themes: of the group's responses, how many were analysed and landed in a theme. Evidence-rich: responses the analysis found rich in evidence. Charts show each across runs.</p>
@@ -46,7 +46,7 @@ async function load() {
 // that wrote it, with a link to the full response further down.
 
 function summaryHtml(s) {
-  return `<p class="doc-title">${esc(s.title)}</p>
+  return `<h2>Executive summary</h2><p class="doc-title">${esc(s.title)}</p>
     ${s.sections.map(sec => `<h3>${esc(sec.heading)}</h3>${sec.blocks.map(blockHtml).join("")}`).join("")}`;
 }
 

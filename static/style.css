@@ -220,19 +220,16 @@ body.play main { padding-bottom: calc(100vh - 160px); }
 }
 
 /* The executive summary on the results page: the government's response, as a document page */
-.exec-summary { border: var(--line); padding: 24px 32px; margin: 16px 0 28px; }
-.exec-summary > summary, .exec-summary #summary-body { max-width: 46rem; margin-left: auto; margin-right: auto; }
+/* A card like the others, its heading beside the toggle; open, the response sits on a centred sheet shaped like A4 */
 .exec-summary > summary { cursor: pointer; }
-.exec-summary > summary > .doc-kicker { display: block; margin-top: 2px; }
-.exec-summary > summary > h2 { display: inline; }
-.exec-summary:not([open]) { padding-top: 16px; padding-bottom: 16px; }
-.exec-summary[open] > summary { margin-bottom: 4px; }
-.exec-summary .doc-kicker { margin: 0; font-size: small; text-transform: uppercase; letter-spacing: .06em; }
-.exec-summary h2 { margin: 2px 0 4px; font-size: 1.7em; }
-.exec-summary .doc-title { margin: 0 0 14px; font-weight: bold; }
-.exec-summary h3 { margin: 20px 0 6px; font-size: 1.2em; }
-.exec-summary p, .exec-summary li { line-height: 1.45; }
-.exec-summary ul { padding-left: 22px; }
+.exec-summary > summary > h2 { display: inline; margin: 0; }
+.a4-sheet { border: var(--line); width: min(100%, 210mm); aspect-ratio: 210 / 297; box-sizing: border-box;
+  margin: 16px auto 6px; padding: 18mm 18mm; font-size: 11pt; }
+.a4-sheet > h2 { margin: 0 0 4px; font-size: 1.7em; }
+.a4-sheet .doc-title { margin: 0 0 14px; font-weight: bold; }
+.a4-sheet h3 { margin: 20px 0 6px; font-size: 1.2em; }
+.a4-sheet p, .a4-sheet li { line-height: 1.45; }
+.a4-sheet ul { padding-left: 22px; }
 .doc-quote { margin: 12px 0; padding-left: 14px; border-left: 3px solid var(--fg); }
 .doc-quote p { margin: 0; }
 .doc-quote footer { font-size: small; margin-top: 3px; }
@@ -243,6 +240,6 @@ body.play main { padding-bottom: calc(100vh - 160px); }
   background: var(--bg); border: var(--line); padding: 6px 9px; box-shadow: 2px 2px 0 var(--fg); font-size: small; line-height: 1.35; cursor: auto; }
 .quote-src:hover .quote-tip, .quote-src:focus .quote-tip, .quote-src:focus-within .quote-tip { display: block; }
 .quote-tip a { color: var(--fg); }
-@media (max-width: 600px) { .exec-summary { padding: 16px; } }
+@media (max-width: 600px) { .a4-sheet { aspect-ratio: auto; padding: 16px; } }
 
 
