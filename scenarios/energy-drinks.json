@@ -32,24 +32,7 @@
       "days": [0.2, 1.8],
       "title": "Study of pupils' sleep published",
       "text": "A university study of 3,000 secondary school pupils in England is published. Pupils who drank high-caffeine energy drinks on most school days slept about 40 minutes less a night and were more likely to report trouble concentrating in lessons. Most said they bought the drinks from shops and supermarkets; fewer than one in ten said they usually bought them from vending machines.",
-      "spikes": [],
-      "evidence": {
-        "mumsnet": {
-          "type": "academic study",
-          "title": "Energy drinks cost pupils 40 minutes' sleep a night",
-          "content": "Hale, Okafor and Brennan (2026), a university study: survey of 3,012 pupils aged 11 to 16 in 41 secondary schools in England, with one week of sleep diaries. Pupils who drank high-caffeine energy drinks on four or more school days a week slept 41 minutes less a night on average than those who didn't, and were twice as likely to say they often had trouble concentrating in lessons (38% against 19%). One in four regular drinkers was aged 11 or 12. The authors say the drinks are easy to buy, cheap and marketed to young people, and call the voluntary ban on sales to under-16s 'patchy'."
-        },
-        "gamers": {
-          "type": "academic study",
-          "title": "Study finds late-night screens cut sleep as much as energy drinks",
-          "content": "Hale, Okafor and Brennan (2026), a university study: survey of 3,012 pupils aged 11 to 16 in 41 secondary schools in England, with one week of sleep diaries. Pupils who drank high-caffeine energy drinks on most school days slept about 40 minutes less a night, but the study could not separate the drinks from other habits: regular drinkers were also more likely to game or use phones after midnight, which on its own was linked to 35 minutes' less sleep. The authors say the link is an association, not proof that the drinks cause the harm, and that pupils who drank them only at weekends slept as long as those who never did."
-        },
-        "vendors": {
-          "type": "academic study",
-          "title": "Fewer than one in ten pupils buy energy drinks from vending machines",
-          "content": "Hale, Okafor and Brennan (2026), a university study: survey of 3,012 pupils aged 11 to 16 in 41 secondary schools in England, with one week of sleep diaries. Of pupils who drank high-caffeine energy drinks, 71% usually bought them from supermarkets or convenience stores, 14% got them from friends or family and 8% from vending machines, mostly at leisure centres and stations. The authors say restrictions that miss shops and supermarkets would do little to cut how much pupils drink, and recommend age checks where the drinks are most often bought."
-        }
-      }
+      "spikes": []
     },
     {
       "days": [3, 6],

@@ -11,7 +11,7 @@ def resolve_events(events: list[dict], rng: random.Random) -> list[dict]:
     for e in events:
         first, last = e.get("days", [e.get("day")] * 2)
         out.append({"day": round(rng.uniform(first, last), 2), "title": e["title"], "text": e["text"],
-                    "spikes": list(e.get("spikes", [])), "evidence": dict(e.get("evidence", {}))})
+                    "spikes": list(e.get("spikes", []))})
     return sorted(out, key=lambda e: e["day"])
 
 

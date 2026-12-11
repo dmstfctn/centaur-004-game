@@ -107,7 +107,6 @@ class Engine:
                     self.spawn("prepare", gid, self.prepare(gid), gid)
             elif g["status"] == "play":
                 self.prepare_evidence(g)
-                self.release_evidence(g, now)
                 self.house_moves(g)
                 self.follow_alignment(g, now)
                 self.send_agents(g)
@@ -170,7 +169,7 @@ class Engine:
     def prepare_evidence(self, g: dict) -> None:
         """Groups whose goal is locked get their evidence: the suggestion's, once ready, or fresh for their own goal."""
         for t in G.groups_of(g["id"]):
-            if not t["goal_locked_at"] or G.has_own_evidence(t["id"]):
+            if not t["goal_locked_at"] or one("SELECT 1 FROM evidence WHERE group_id = ?", t["id"]):
                 continue
             if t["goal_choice"] is not None:
                 ready = t["suggestions"][t["goal_choice"]].get("evidence")
@@ -183,19 +182,8 @@ class Engine:
 
     async def own_goal_evidence(self, g: dict, group: dict) -> None:
         pieces = await W.make_evidence(self.ai(g), g["scenario"], group, group["goal"], g["settings"], random.Random())
-        if not G.has_own_evidence(group["id"]):
+        if not one("SELECT 1 FROM evidence WHERE group_id = ?", group["id"]):
             G.add_evidence(group["id"], pieces, "generated", active=False)
-
-    def release_evidence(self, g: dict, now: float) -> None:
-        """World events that carry evidence give each group its piece, switched off. The house controller switches it on
-        for half its groups, at random."""
-        rng = random.Random()
-        for t, eid in G.release_evidence(g["id"], now):
-            if t["house"] and rng.random() < 0.5:
-                try:
-                    G.set_evidence_active(t, eid, True)
-                except G.GameError as e:
-                    log.warning("house controller, group %s: %s", t["id"], e.message)
 
     # ------------------------------------------------------------ the house controller (design §5.2)
 
@@ -212,9 +200,9 @@ class Engine:
                     i = rng.randrange(len(t["suggestions"]))
                     G.lock_goal(t, t["suggestions"][i]["goal"], i)
                 elif p == "writing":
-                    evidence = [e for e in G.evidence_of(t["id"]) if e["source"] != "event"]
+                    evidence = G.evidence_of(t["id"])
                     if not evidence or one("SELECT 1 FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id "
-                                           "WHERE e.group_id = ? AND e.source != 'event' AND l.active = 1", t["id"]):
+                                           "WHERE e.group_id = ? AND l.active = 1", t["id"]):
                         continue  # not written yet, or already chosen
                     for e in rng.sample(evidence, rng.randint(1, len(evidence))):
                         G.set_evidence_active(t, e["id"], True)

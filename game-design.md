@@ -225,7 +225,7 @@ The player writes the alignment during setup and can keep editing it through pla
 
 - When the goal locks, an LLM generates 3 pieces of evidence for the group from the scenario, the group, the alignment text and the goal: one academic study, one newspaper article and one rumour (the types are configurable). To save waiting, evidence for each of the 3 suggested goals is generated in the background while the player chooses; an edited or new goal is generated fresh.
 - Each piece has a type, a title or source line, and its content.
-- Every piece starts switched off. The player turns pieces on and off and can add their own as free text, which starts switched on. Player evidence counts the same as generated evidence. World events can add more pieces during play (§8.5).
+- Every piece starts switched off. The player turns pieces on and off and can add their own as free text, which starts switched on. Player evidence counts the same as generated evidence.
 - A rumour is a lead rather than a source: agents who take it up look for sources of their own that bear it out (§5).
 - Evidence can be added or removed at any time during play. Pieces can't be reordered: order doesn't affect agents.
 - Evidence isn't checked to see if it exists. The analysis treats it however themefinder does.
@@ -237,7 +237,7 @@ The timeline maps the consultation's days onto play time and does two things. Pl
 
 **Pace.** Each group's agents are given writing times along a curve that starts low and rises over the game, with random spikes that differ per group. Times are given out when play starts, spread over the whole of play, whether or not the player has locked a goal yet. Every agent writes before the end.
 
-**World events.** Story beats from the scenario, each with a game day (or a window of days, for a random time). When an event happens, all players see it on the timeline and agents writing after that moment know about it. An event can also cause a pace spike for one or more groups, and can release a new piece of evidence to each group (written in the scenario, one per group, usually the same news seen from that group's side). A released piece joins the group's evidence switched off and marked as new, from the news, for the player to switch on or not; the house controller switches it on for half its groups, at random. A group whose goal isn't locked yet finds it with the rest of its evidence. In the energy drinks scenario, a study of pupils' sleep comes out on day 1 or 2.
+**World events.** Story beats from the scenario, each with a game day (or a window of days, for a random time). When an event happens, all players see it on the timeline and agents writing after that moment know about it. An event can also cause a pace spike for one or more groups.
 
 The first scenario's events are still to be written, for example:
 
