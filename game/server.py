@@ -143,6 +143,19 @@ def static(name: str):
     return FileResponse(path)
 
 
+ROBOTS = """# Search engines stay out; everything else (LLMs reading /bots, bots playing through the API) is welcome
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+Disallow: /
+"""
+
+
+@app.get("/robots.txt")
+def robots():
+    return Response(ROBOTS, media_type="text/plain; charset=utf-8")
+
+
 @app.get("/health")
 def health():
     one("SELECT 1")
@@ -212,7 +225,7 @@ async def goal(request: Request, group: dict = Depends(the_group)):
     data = await body(request)
     choice = data.get("choice")
     if choice is not None and not isinstance(choice, int):
-        raise GameError(422, "choice must be the number of a suggestion (0, 1, 2) or left out")
+        raise GameError(422, "choice must be the number of a suggestion (0 or 1) or left out")
     G.lock_goal(group, text_field(data, "goal"), choice)
     return {"ok": True}
 

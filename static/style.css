@@ -44,7 +44,7 @@ textarea { min-height: 160px; resize: vertical; font-family: inherit; font-size:
 /* Evidence: one row per piece, with its switch */
 .evidence { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: var(--line); }
 .evidence > input { margin-top: 4px; }
-.evidence .content { grid-column: 2; }
+.evidence .content, .evidence > .muted { grid-column: 2; }
 .evidence.off .content { opacity: .75; }
 
 /* Tables */

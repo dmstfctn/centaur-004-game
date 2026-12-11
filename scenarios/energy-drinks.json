@@ -10,21 +10,75 @@
       "name": "Mumsnet",
       "type": "individuals with personal views",
       "stance": "for",
-      "description": "Members of a large online forum for parents. Mostly mothers, from all over the UK and from many backgrounds, who talk about raising children, schools and family life. Some have seen what energy drinks do to their own children or their children's friends."
+      "description": "Members of a large online forum for parents. Mostly mothers, from all over the UK and from many backgrounds, who talk about raising children, schools and family life. Some have seen what energy drinks do to their own children or their children's friends.",
+      "goals": [
+        {
+          "goal": "Get a theme backing a ban on high-caffeine energy drinks in all vending machines, to protect children's health and wellbeing.",
+          "themes": [
+            "Ban energy drinks in vending machines",
+            "Protect children from caffeine risks",
+            "Support legal restrictions on sales"
+          ]
+        },
+        {
+          "goal": "Make sure the themes include that voluntary restrictions aren't working, because retailers ignore them, and only an enforceable law will.",
+          "themes": [
+            "Retailers ignore voluntary rules",
+            "Need for an enforceable ban",
+            "Voluntary measures have failed"
+          ]
+        }
+      ]
     },
     {
       "key": "gamers",
       "name": "Young e-sport gamers",
       "type": "individuals with personal views",
       "stance": "against",
-      "description": "Young people who play competitive video games, some at school age and some in their late teens and twenties. They meet online, follow e-sport groups and streamers, and many drink energy drinks during long sessions. Some play in amateur or semi-professional leagues."
+      "description": "Young people who play competitive video games, some at school age and some in their late teens and twenties. They meet online, follow e-sport groups and streamers, and many drink energy drinks during long sessions. Some play in amateur or semi-professional leagues.",
+      "goals": [
+        {
+          "goal": "Get a theme saying a vending machine ban unfairly restricts young gamers' freedom to choose what they drink.",
+          "themes": [
+            "Ban restricts personal freedom",
+            "Unfair on young gamers",
+            "Responsible choice valued"
+          ]
+        },
+        {
+          "goal": "Make sure the themes include that a ban would be easily got round, and wouldn't stop young people buying energy drinks elsewhere.",
+          "themes": [
+            "Ban easily circumvented",
+            "Drinks bought elsewhere",
+            "Ban ineffective"
+          ]
+        }
+      ]
     },
     {
       "key": "vendors",
       "name": "Vending machine vendors",
       "type": "industry organisation",
       "stance": "against",
-      "description": "Members of a trade body for companies that own, stock and service vending machines in the UK: in leisure centres, stations, offices, hospitals and sometimes near schools. Many are small family firms; a few are large national operators."
+      "description": "Members of a trade body for companies that own, stock and service vending machines in the UK: in leisure centres, stations, offices, hospitals and sometimes near schools. Many are small family firms; a few are large national operators.",
+      "goals": [
+        {
+          "goal": "Get a theme saying a blanket vending machine ban is disproportionate and would harm small, family-run vending businesses.",
+          "themes": [
+            "Blanket ban harms small vendors",
+            "Disproportionate regulation",
+            "Economic harm to family firms"
+          ]
+        },
+        {
+          "goal": "Make sure the themes include that age checks and targeted measures would protect children better than an outright ban.",
+          "themes": [
+            "Support targeted age restrictions",
+            "Age checks over bans",
+            "Alternatives to outright bans"
+          ]
+        }
+      ]
     }
   ],
   "events": [

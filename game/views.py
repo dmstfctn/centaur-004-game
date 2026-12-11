@@ -83,12 +83,13 @@ def group_view(group: dict) -> dict:
     if group["goal_locked_at"]:
         out["goal"] = {"text": group["goal"], "themes": group["goal_themes"], "locked_at": group["goal_locked_at"]}
         out["evidence"] = G.evidence_of(group["id"])
-        out["evidence_ready"] = bool(out["evidence"])
+        out["evidence_ready"] = True  # evidence arrives with the news through play; none at first
+        out["evidence_to_come"] = len(G.evidence_of(group["id"], arrived_only=False)) - len(out["evidence"])
         key = G.example_key(group["id"])
         cached = one("SELECT text FROM examples WHERE group_id = ? AND evidence_key = ?", group["id"], key)
         out["example"] = cached["text"] if cached else None
         out["example_key"] = key
-    if phase not in ("open", "alignment", "ready", "pending", "declined"):
+    if g["status"] not in ("setup", "preparing") and phase not in ("open", "pending", "declined"):  # agents exist from play
         agents = []
         for a in all_("SELECT id, number, name, summary, status, write_at, persona, edited_at, persona_pending, "
                       "alignment_version FROM agents WHERE group_id = ? ORDER BY number", group["id"]):

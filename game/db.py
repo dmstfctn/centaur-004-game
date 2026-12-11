@@ -270,6 +270,7 @@ ADDED_COLUMNS = [
     ("submissions", "source_found", "TEXT NOT NULL DEFAULT ''"),
     ("runs", "summary", "TEXT"),
     ("runs", "summary_error", "TEXT"),
+    ("evidence", "event_id", "INTEGER"),  # the world event that brings it: shown once the event has happened
 ]
 
 

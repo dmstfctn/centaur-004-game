@@ -99,6 +99,7 @@ class Engine:
             g = G.get_game(row["id"])
             gid = g["id"]
             if g["status"] == "setup":
+                self.bot_goals(g)
                 if now >= g["setup_ends_at"] or G.setup_done(g):
                     G.end_setup(gid)
                     self.spawn("prepare", gid, self.prepare(gid), gid)
@@ -106,7 +107,6 @@ class Engine:
                 if not self.busy("prepare", gid):
                     self.spawn("prepare", gid, self.prepare(gid), gid)
             elif g["status"] == "play":
-                self.prepare_evidence(g)
                 self.house_moves(g)
                 self.follow_alignment(g, now)
                 self.send_agents(g)
@@ -127,87 +127,69 @@ class Engine:
         """Any background work for this game still going that uses its AI (runs have their own)."""
         return any(gid == game_id and k[0] != "run" and not self.tasks[k].done() for k, gid in self.task_game.items())
 
-    # ------------------------------------------------------------ preparing: personas and goals
+    # ------------------------------------------------------------ setup: goals for bots' own groups
+
+    def bot_goals(self, g: dict) -> None:
+        """A bot's group, once approved, gets goals written for it (the scenario's groups have theirs already)."""
+        for t in G.groups_of(g["id"]):
+            if t["bot"] and t["approval"] == "approved" and not t["suggestions"] and not self.busy("goals", t["id"]):
+                self.spawn("goals", t["id"], self.write_goals(g, t), g["id"])
+
+    async def write_goals(self, g: dict, group: dict) -> None:
+        goals = await W.suggest_goals(self.ai(g), g["scenario"], group, g["settings"])
+        run("UPDATE groups SET suggestions = ? WHERE id = ? AND suggestions = '[]'", js(goals), group["id"])
+
+    # ------------------------------------------------------------ preparing: personas and evidence
 
     async def prepare(self, game_id: int) -> None:
-        """Personas and suggested goals for every claimed group, then play starts. Evidence for each suggested goal is
-        written in the background while players choose."""
+        """For every claimed group: the auto bot's alignment and goal, then personas and the evidence each world event
+        will bring the group (written now, shown when the event happens). Then play starts."""
         g = G.get_game(game_id)
         ai, rng = self.ai(g), random.Random()
         claimed = [t for t in G.groups_of(game_id) if t["claimed_at"]]
+        events = all_("SELECT id, day, title, text FROM events WHERE game_id = ? ORDER BY day", game_id)
 
         async def one_group(group):
-            if one("SELECT COUNT(*) AS n FROM agents WHERE group_id = ?", group["id"])["n"] and group["suggestions"]:
+            if one("SELECT COUNT(*) AS n FROM agents WHERE group_id = ?", group["id"])["n"]:
                 return  # done before a restart
-            if group["house"] and not group["alignment"]:  # the house controller describes the group first
-                text = await W.house_alignment(ai, g["scenario"], group, G.ALIGNMENT_QUESTIONS)
-                with transaction():
-                    G.store_alignment(group["id"], text)
+            if group["house"]:  # the auto bot describes the group and picks one of its goals
+                if not group["alignment"]:
+                    text = await W.house_alignment(ai, g["scenario"], group, G.ALIGNMENT_QUESTIONS)
+                    with transaction():
+                        G.store_alignment(group["id"], text)
+                if not group["goal_locked_at"] and group["suggestions"]:
+                    i = rng.randrange(len(group["suggestions"]))
+                    run("UPDATE groups SET goal = ?, goal_choice = ?, goal_themes = ?, goal_locked_at = ? WHERE id = ?",
+                        group["suggestions"][i]["goal"], i, js(group["suggestions"][i]["themes"]), time.time(), group["id"])
                 group = G.get_group(group["id"])
-            personas, goals = await asyncio.gather(W.make_personas(ai, g["scenario"], group, g["settings"], rng),
-                                                   W.suggest_goals(ai, g["scenario"], group, g["settings"]))
-            G.store_preparation(group["id"], personas, [{**s, "evidence": None} for s in goals], group["alignment_version"])
+            personas, evidence = await asyncio.gather(
+                W.make_personas(ai, g["scenario"], group, g["settings"], rng),
+                W.make_event_evidence(ai, g["scenario"], group, group["goal"], events))
+            G.store_preparation(group["id"], personas, evidence, group["alignment_version"])
 
         await asyncio.gather(*(one_group(t) for t in claimed))
         G.start_play(game_id)
-        for t in G.groups_of(game_id):
-            if t["claimed_at"]:
-                self.spawn("suggested", t["id"], self.suggested_evidence(g, t["id"]), game_id)
 
-    async def suggested_evidence(self, g: dict, group_id: int) -> None:
-        group = G.get_group(group_id)
-        ai, rng = self.ai(g), random.Random()
-
-        async def for_goal(i: int, s: dict):
-            if s.get("evidence") is None:
-                s["evidence"] = await W.make_evidence(ai, g["scenario"], group, s["goal"], g["settings"], rng)
-
-        suggestions = group["suggestions"]
-        await asyncio.gather(*(for_goal(i, s) for i, s in enumerate(suggestions)))
-        run("UPDATE groups SET suggestions = ? WHERE id = ?", js(suggestions), group_id)
-
-    def prepare_evidence(self, g: dict) -> None:
-        """Groups whose goal is locked get their evidence: the suggestion's, once ready, or fresh for their own goal."""
-        for t in G.groups_of(g["id"]):
-            if not t["goal_locked_at"] or one("SELECT 1 FROM evidence WHERE group_id = ?", t["id"]):
-                continue
-            if t["goal_choice"] is not None:
-                ready = t["suggestions"][t["goal_choice"]].get("evidence")
-                if ready is not None:
-                    G.add_evidence(t["id"], ready, "generated", active=False)
-                elif not self.busy("suggested", t["id"]):  # lost, e.g. to a restart
-                    self.spawn("suggested", t["id"], self.suggested_evidence(g, t["id"]), g["id"])
-            elif not self.busy("evidence", t["id"]):
-                self.spawn("evidence", t["id"], self.own_goal_evidence(g, t), g["id"])
-
-    async def own_goal_evidence(self, g: dict, group: dict) -> None:
-        pieces = await W.make_evidence(self.ai(g), g["scenario"], group, group["goal"], g["settings"], random.Random())
-        if not one("SELECT 1 FROM evidence WHERE group_id = ?", group["id"]):
-            G.add_evidence(group["id"], pieces, "generated", active=False)
-
-    # ------------------------------------------------------------ the house controller (design §5.2)
+    # ------------------------------------------------------------ the auto bot (the house controller; design §5.2)
 
     def house_moves(self, g: dict) -> None:
-        """For each group the house controller plays: lock a random suggested goal, then once the evidence is in,
-        switch on a random selection of it, once. Nothing after that (its agents write from the start of play)."""
-        rng = random.Random()
+        """For each group the auto bot plays: lock a goal if it has none, and switch on about half of the evidence as
+        it arrives (each piece decided once, at random). Nothing else."""
         for t in G.groups_of(g["id"]):
             if not t["house"]:
                 continue
             try:
                 p = G.phase(g, t)
                 if p == "goal" and t["suggestions"]:
-                    i = rng.randrange(len(t["suggestions"]))
+                    i = random.randrange(len(t["suggestions"]))
                     G.lock_goal(t, t["suggestions"][i]["goal"], i)
                 elif p == "writing":
-                    evidence = G.evidence_of(t["id"])
-                    if not evidence or one("SELECT 1 FROM evidence_log l JOIN evidence e ON e.id = l.evidence_id "
-                                           "WHERE e.group_id = ? AND l.active = 1", t["id"]):
-                        continue  # not written yet, or already chosen
-                    for e in rng.sample(evidence, rng.randint(1, len(evidence))):
-                        G.set_evidence_active(t, e["id"], True)
+                    for e in G.evidence_of(t["id"]):
+                        if not e["active"] and random.Random(e["id"]).random() < 0.5 and not one(
+                                "SELECT 1 FROM evidence_log WHERE evidence_id = ? AND active = 1", e["id"]):
+                            G.set_evidence_active(t, e["id"], True)
             except G.GameError as e:
-                log.warning("house controller, group %s: %s", t["id"], e.message)
+                log.warning("auto bot, group %s: %s", t["id"], e.message)
 
     # ------------------------------------------------------------ personas following the alignment
 
