@@ -1,0 +1,140 @@
+/* "AI Style": an optional theme for the player pages (join, play, results, styleguide), in the look of
+   claude.ai: warm ivory ground, dark warm ink, a terracotta accent, serif headings, soft rounded surfaces.
+   Off by default; claude-style.js puts class="claude" on <html> when the player switches it on. Every rule but the
+   toggle's is scoped to html.claude, so the plain look in style.css is untouched while it's off.
+   Heights the sticky layout depends on (the one-line consultation bar's padding and line height) are left alone. */
+
+/* ---------------------------------------------------------------- the toggle (always shown) */
+
+/* It shows the style it switches to: "AI Style" in the AI look while the plain look is on, then "HTML Style" in
+   black and white, square and in the default serif, like the plain pages */
+.claude-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 50; padding: 7px 15px; border: 1px solid #c6613f;
+  border-radius: 999px; background: #c6613f; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(20, 20, 19, .18);
+  font: 500 14px/1.2 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.claude-toggle:hover { background: #b05730; border-color: #b05730; }
+.claude-toggle:focus-visible { outline: 2px solid #c6613f; outline-offset: 2px; }
+html.claude .claude-toggle { border: 1px solid #000; border-radius: 0; background: #fff; color: #000; box-shadow: none;
+  font: 14px/1.2 Times, "Times New Roman", serif; }
+html.claude .claude-toggle:hover { background: #000; color: #fff; }
+html.claude .claude-toggle:focus-visible { outline-color: #000; }
+/* Room at the end of the page so the toggle never covers the last line (the play page keeps its own, larger, padding) */
+:where(body.has-claude-toggle) main { padding-bottom: 72px; }
+
+/* ---------------------------------------------------------------- palette and type */
+
+html.claude {
+  --c-bg: #faf9f5; --c-surface: #fff; --c-sunk: #f0eee6; --c-ink: #141413; --c-ink-2: #3d3d3a; --c-muted: #6f6e69;
+  --c-border: #e3e0d6; --c-accent: #c6613f; --c-accent-hover: #b05730; --c-accent-soft: #f6e5dc;
+  --c-night: #262624; --c-night-ink: #faf9f5; --c-night-muted: #b7b5a9; --c-night-border: rgba(250, 249, 245, .16);
+  --c-serif: "Tiempos Headline", "Copernicus", ui-serif, "New York", Georgia, "Times New Roman", serif;
+  --c-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--c-bg);
+}
+html.claude body { --fg: var(--c-ink); --bg: var(--c-bg); --line: 1px solid var(--c-border); --muted: var(--c-muted);
+  background: var(--c-bg); color: var(--c-ink); font-family: var(--c-sans); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+html.claude :is(h1, h2, h3) { font-family: var(--c-serif); font-weight: 500; letter-spacing: -.01em; color: var(--c-ink); }
+html.claude h1 { font-size: 2.1em; line-height: 1.15; }
+html.claude .prose, html.claude .a4-sheet, html.claude .response-row .card p { font-family: var(--c-serif); font-size: 1.05em; line-height: 1.6; }
+html.claude .muted { color: var(--muted); }
+html.claude .small { font-size: .875em; }
+html.claude .big { font-family: var(--c-serif); font-size: 1.6em; }
+html.claude strong { font-weight: 600; }
+html.claude a { color: var(--c-accent); text-underline-offset: 2px; }
+html.claude a:hover { color: var(--c-accent-hover); }
+html.claude code { background: var(--c-sunk); border-radius: 4px; padding: 1px 5px; font-size: .9em; }
+html.claude ::selection { background: var(--c-accent-soft); }
+
+/* ---------------------------------------------------------------- surfaces */
+
+html.claude .card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 12px; padding: 16px 20px;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, .04); }
+html.claude pre { background: var(--c-sunk); border: 1px solid var(--c-border); border-radius: 8px; padding: 12px 14px;
+  font-size: .9em; }
+html.claude .question { border-left: 3px solid var(--c-accent); font-family: var(--c-serif); font-weight: 500; }
+html.claude .pill { display: inline-block; border: 0; border-radius: 999px; background: var(--c-sunk); color: var(--c-ink-2);
+  padding: 1px 9px; font-size: .8em; font-weight: 500; line-height: 1.6; vertical-align: 1px; }
+html.claude details > summary { cursor: pointer; }
+html.claude details > summary::marker { color: var(--c-muted); }
+
+/* ---------------------------------------------------------------- controls */
+
+html.claude :is(input[type=text], input[type=password], input[type=number], textarea, select) { background: var(--c-surface);
+  color: var(--c-ink); border: 1px solid var(--c-border); border-radius: 8px; padding: 8px 11px; font: inherit; font-size: 15px; }
+html.claude select { padding: 5px 8px; }
+html.claude :is(input, textarea, select):focus { outline: none; border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-soft); }
+html.claude :is(input[type=checkbox], input[type=radio]) { accent-color: var(--c-accent); }
+html.claude label { color: var(--c-ink-2); font-size: .95em; }
+html.claude label.choice { color: var(--c-ink); font-size: 1em; }
+/* Buttons: terracotta, white text; .secondary outlined. Timeline marks are buttons too and keep their own look */
+html.claude button:not([class*="tl-"], .claude-toggle) { background: var(--c-accent); color: #fff; border: 1px solid var(--c-accent);
+  border-radius: 8px; padding: 7px 15px; font: 500 14px/1.3 var(--c-sans); cursor: pointer; }
+html.claude button:not([class*="tl-"], .claude-toggle):hover { background: var(--c-accent-hover); border-color: var(--c-accent-hover); }
+html.claude button.secondary:not([class*="tl-"]) { background: var(--c-surface); color: var(--c-ink); border-color: var(--c-border); }
+html.claude button.secondary:not([class*="tl-"]):hover { background: var(--c-sunk); border-color: var(--c-border); }
+html.claude button:not([class*="tl-"], .claude-toggle):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+html.claude button:disabled { opacity: .5; cursor: default; }
+html.claude .msg.bad:not(:empty) { color: #b3261e; }
+
+/* ---------------------------------------------------------------- rows and tables */
+
+html.claude .choice, html.claude .evidence { border-bottom-color: var(--c-border); }
+html.claude table { font-size: .95em; }
+html.claude th { color: var(--c-muted); font-weight: 500; font-size: .9em; }
+html.claude tr.selected { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+html.claude .response-row .card { background: var(--c-bg); }
+
+/* ---------------------------------------------------------------- themes, bars, sparklines */
+
+html.claude .bar { border: 0; border-radius: 999px; background: var(--c-sunk); overflow: hidden; }
+html.claude .bar > div, html.claude .theme.compact .num .bar > span { background: var(--c-accent); border-radius: 999px; }
+html.claude .spark polyline { stroke: var(--c-accent); stroke-width: 1.5; }
+html.claude .spark circle { fill: var(--c-accent); }
+html.claude .theme .change { color: var(--c-accent); }
+html.claude .theme .label { font-weight: 500; }
+
+/* ---------------------------------------------------------------- the consultation section: Claude's dark surface */
+
+html.claude :is(.consult, .consult-bar) { --fg: var(--c-night-ink); --bg: var(--c-night); --line: 1px solid var(--c-night-border);
+  --muted: var(--c-night-muted); background: var(--c-night); color: var(--c-night-ink); }
+html.claude .consult h2, html.claude .consult-bar h2 { color: var(--c-night-muted); font-family: var(--c-sans); font-size: .8em;
+  font-weight: 500; letter-spacing: 0; }
+html.claude .consult-context { font-family: var(--c-serif); font-size: 1.05em; line-height: 1.55; }
+html.claude .consult-q { font-family: var(--c-serif); font-weight: 500; }
+html.claude .consult-time strong { color: #e8a384; font-weight: 600; }
+html.claude :is(.consult, .consult-bar) .pill { background: rgba(250, 249, 245, .12); color: var(--c-night-ink); }
+html.claude :is(.consult, .consult-bar) .bar { background: rgba(250, 249, 245, .14); }
+html.claude :is(.consult, .consult-bar) :is(.bar > div, .num .bar > span) { background: #e8a384; }
+html.claude :is(.consult, .consult-bar) .spark polyline { stroke: #e8a384; }
+html.claude :is(.consult, .consult-bar) .spark circle { fill: #e8a384; }
+html.claude :is(.consult, .consult-bar) .theme .change { color: #e8a384; }
+html.claude :is(.consult, .consult-bar) a { color: #e8a384; }
+html.claude .consult-bar:not(.open) { box-shadow: 0 1px 0 var(--c-night-border); }
+
+/* ---------------------------------------------------------------- the agent timeline */
+
+html.claude .tl-strip { background: var(--c-bg); border-bottom: 1px solid var(--c-border); }
+html.claude .timeline { background: var(--c-surface); border-radius: 10px; }
+html.claude .tl-day { border-left-color: var(--c-border); border-left-style: solid; color: var(--c-muted); }
+html.claude .tl-now { border-left-color: var(--c-accent); }
+html.claude .tl-now span { color: var(--c-accent); font-weight: 500; background: var(--c-surface); }
+html.claude :is(.tl-agent, .tl-key) { border-color: var(--c-ink-2); border-radius: 3px; background: var(--c-surface); }
+html.claude :is(.tl-agent, .tl-key).writing { background: linear-gradient(to top, var(--c-accent) 50%, var(--c-surface) 50%); border-color: var(--c-accent); }
+html.claude :is(.tl-agent, .tl-key).submitted { background: var(--c-accent); border-color: var(--c-accent); }
+html.claude :is(.tl-agent, .tl-key).aside { background: repeating-linear-gradient(45deg, var(--c-muted) 0 2px, var(--c-surface) 2px 4px);
+  border-color: var(--c-muted); }
+html.claude :is(.tl-agent, .tl-event, .tl-run).selected { outline-color: var(--c-accent); }
+html.claude :is(.tl-event, .tl-key-event) { border-top-color: var(--c-ink-2); }
+html.claude .tl-pop, html.claude .quote-tip { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(20, 20, 19, .12); }
+html.claude .tl-notice { background: var(--c-accent); color: #fff; border-radius: 999px; padding: 3px 11px; }
+
+/* ---------------------------------------------------------------- play page contents, results document */
+
+html.claude .toc a { color: var(--c-ink-2); text-decoration: none; }
+html.claude .toc a:hover { color: var(--c-accent); }
+html.claude .toc a.current { color: var(--c-accent); font-weight: 600; }
+html.claude .a4-sheet { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(20, 20, 19, .08); }
+html.claude .doc-quote { border-left-color: var(--c-accent); }
+html.claude .events li { border-bottom-color: var(--c-border); }
