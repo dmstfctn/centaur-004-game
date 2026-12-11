@@ -11,9 +11,13 @@
 <main>
   <p class="msg" id="msg"></p>
   <div id="results" class="hidden">
-    <!-- The executive summary: the government's response to the consultation, written after the final analysis -->
-    <article class="exec-summary hidden" id="summary" aria-label="Executive summary"></article>
     <div class="card" id="outcome"></div>
+    <!-- The executive summary: the government's response to the consultation, written after the final analysis.
+         Closed at first; the open state lives on the <details>, so refreshing its body doesn't close it. -->
+    <details class="exec-summary hidden" id="summary">
+      <summary><h2>Executive summary</h2><span class="doc-kicker">The government's response to the consultation</span></summary>
+      <div id="summary-body"></div>
+    </details>
     <h2>Groups</h2>
     <p class="muted small">There's no winner. Goal satisfaction: the share of analysed responses in themes that satisfy the group's goal (partial matches count half). Share in themes: of the group's responses, how many were analysed and landed in a theme. Evidence-rich: responses the analysis found rich in evidence. Charts show each across runs.</p>
     <div id="groups"></div>
@@ -42,10 +46,8 @@ async function load() {
 // that wrote it, with a link to the full response further down.
 
 function summaryHtml(s) {
-  return `<p class="doc-kicker">Consultation outcome</p><h2>Executive summary</h2><p class="doc-title">${esc(s.title)}</p>
-    ${s.sections.map(sec => `<h3>${esc(sec.heading)}</h3>${sec.blocks.map(blockHtml).join("")}`).join("")}
-    <p class="doc-foot"><button type="button" class="secondary" id="print-summary">Print</button>
-      <span class="muted small">Written by the game after the final analysis, as the government's response would be. Hover over a quote to see who wrote it.</span></p>`;
+  return `<p class="doc-title">${esc(s.title)}</p>
+    ${s.sections.map(sec => `<h3>${esc(sec.heading)}</h3>${sec.blocks.map(blockHtml).join("")}`).join("")}`;
 }
 
 function blockHtml(b) {
@@ -60,11 +62,6 @@ function blockHtml(b) {
 }
 
 document.addEventListener("click", ev => {
-  if (ev.target.closest("#print-summary")) {
-    document.body.classList.add("print-summary");
-    print();
-    return;
-  }
   const link = ev.target.closest("a[data-goto-response]");
   if (!link) return;
   ev.preventDefault();
@@ -75,7 +72,6 @@ document.addEventListener("click", ev => {
   card.style.outline = "2px solid";
   setTimeout(() => { card.style.outline = ""; }, 2500);
 });
-addEventListener("afterprint", () => document.body.classList.remove("print-summary"));
 
 function metric(label, value, series, fmt) {
   return `<div><span class="big">${value}</span><span class="muted small">${label}</span>${sparkline(series, 120, 28, label + " across runs")}</div>`;
@@ -90,7 +86,7 @@ function render(d) {
   consultAside(`<h2>Final themes</h2><p class="small analysis-note">${esc(note)}</p><div class="themes">${compactThemesHtml(d.themes)}</div>`);
   $("#results").classList.remove("hidden");
   $("#summary").classList.toggle("hidden", !d.summary);
-  if (d.summary) $("#summary").innerHTML = summaryHtml(d.summary);
+  if (d.summary) $("#summary-body").innerHTML = summaryHtml(d.summary);
   const o = d.final_run?.outcome;
   $("#outcome").innerHTML = o ? `<h2 style="margin-top:0">The consultation came out <u>${o.resolved === "split" ? "split" : o.resolved === "for" ? "for the proposal" : "against the proposal"}</u></h2>
     <p>${pct(o.agree_share)} of analysed responses are in themes that agree with the question, ${pct(o.disagree_share)} in themes that disagree (a response in both counts in both).</p>` : '<p class="muted">No final analysis.</p>';

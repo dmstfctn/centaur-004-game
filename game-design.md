@@ -360,7 +360,7 @@ On the final run, an LLM labels each final theme as agreeing with the question, 
 Shown to all players and the facilitator when the final run completes:
 
 - the final themes with labels, descriptions and shares, each marked agree, disagree or unclear, beside the consultation at the top
-- an executive summary (§11.5), first under the consultation
+- an executive summary (§11.5), under the outcome, closed until opened
 - each group's goal, alignment text (with its edits during play), stance and evidence
 - each agent's persona, with any traits the player changed
 - each group's goal satisfaction, share in final themes and evidence-rich count
@@ -373,7 +373,7 @@ The facilitator can export everything (settings, players' inputs and their edits
 
 ### 11.5 Executive summary
 
-The results open with the executive summary of the government's response to the consultation, as if the government had analysed the responses with Consult (its tool built on themefinder) and published its response. About one side of A4 (600 to 850 words), written by an LLM (the generation model) as the last step of the final run, from the final themes, the overall balance, who responded and the responses themselves. It follows how real responses analysed with Consult are written, such as the government's July 2026 response to "Growing up in the online world" and its methodology annex:
+The results include the executive summary of the government's response to the consultation, as if the government had analysed the responses with Consult (its tool built on themefinder) and published its response. About one side of A4 (600 to 850 words), written by an LLM (the generation model) as the last step of the final run, from the final themes, the overall balance, who responded and the responses themselves. It follows how real responses analysed with Consult are written, such as the government's July 2026 response to "Growing up in the online world" and its methodology annex:
 
 - four sections: Introduction (what was asked, who responded, how the responses were analysed), What we heard, Government response, Next steps
 - themes described by the government's prevalence words, not percentages: "very few" (0 to 5%), "few" (6 to 10%), "a small number" (11 to 25%), "some" (26 to 45%), "around half" (46 to 55%), "many" (56 to 75%), "most" (76 to 90%), "a large majority" (91 to 95%), "an overwhelming majority" (96 to 99%), "all"; percentages only for the overall balance and each type of respondent's balance
@@ -381,7 +381,7 @@ The results open with the executive summary of the government's response to the 
 - 3 to 5 quotes, attributed by type ("Parent, individual response"). A quote must be the respondent's exact words: one that isn't found in the response it cites is dropped. On the results page each quote is underlined; hovering over it shows the group and agent that wrote it, with a link to the response
 - a decision on the proposal that follows the balance of views and the strength of the arguments: proceed, adjusted, where most support it; don't proceed as proposed where most oppose it; a modified, narrower or phased form, or further work, where views are split
 
-If writing it fails, the results stand without it. The facilitator can rewrite it. It prints on its own on A4.
+If writing it fails, the results stand without it. The facilitator can rewrite it. It sits under the outcome, in a box that is closed until opened.
 
 ## 12. Tuning
 

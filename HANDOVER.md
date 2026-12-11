@@ -57,7 +57,7 @@ These aren't spelled out in the design and were judgement calls:
 
 ## Executive summary
 
-The results page opens with an executive summary: the government's response to the consultation, as if it had used Consult (design §11.5). Modelled on the government's July 2026 response to "Growing up in the online world" (analysed with Consult) and its methodology annex, which describes themes by prevalence words, not percentages, and attributes quotes by type of respondent.
+The results page has an executive summary, under the outcome in a box closed until opened: the government's response to the consultation, as if it had used Consult (design §11.5). Modelled on the government's July 2026 response to "Growing up in the online world" (analysed with Consult) and its methodology annex, which describes themes by prevalence words, not percentages, and attributes quotes by type of respondent.
 
 - Written by `game/summary.py` as the last step of the final run, under the run's cost (purpose `summary`; about $0.02 on gpt-4.1). A failure is stored in `runs.summary_error` and the run still finishes. The facilitator's "Rewrite summary" button writes a new one.
 - Stored as JSON in `runs.summary`: title, sections of paragraph, quote and bullet blocks, word count. Quotes carry the response's id; the results view adds the group and agent for the hover box.
